@@ -545,7 +545,7 @@
     if (!R || typeof Chart === 'undefined') return;
     const P = exp ? 'x' : 'ch';
     Chart.defaults.font.family = '"Open Sans","Segoe UI",system-ui,sans-serif';
-    const INK = exp ? INK : '#E9EBEE', MUT = exp ? '#6A6E79' : '#9AA1AA', GRID = exp ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.12)', BG = exp ? '#fff' : '#000';
+    const INK = exp ? '#252A2E' : '#E9EBEE', MUT = exp ? '#6A6E79' : '#9AA1AA', GRID = exp ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.12)', BG = exp ? '#fff' : '#000';
     const kg = v => F0.format(v);
     const base = { color: MUT, responsive: true, maintainAspectRatio: false, animation: { duration: 200 }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${kg(c.raw)} kg` } } } };
     const cats = CATORDER.filter(k => R.cats[k].w > 0);
@@ -628,7 +628,8 @@
       if (sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...MUT); doc.text(T(sub), M, M + 12); } };
     const tbl = o => doc.autoTable({ theme: 'plain', margin: { left: M, right: M }, styles: { fontSize: 8.5, cellPadding: 1.4, textColor: INK, lineColor: [215, 217, 224], lineWidth: { bottom: 0.15 } },
       headStyles: { fillColor: INK, textColor: 255, fontStyle: 'bold' }, footStyles: { fontStyle: 'bold', fillColor: [241, 241, 246] }, ...o,
-      body: o.body.map(r => r.map(T)), head: o.head && o.head.map(r => r.map(T)), foot: o.foot && o.foot.map(r => r.map(T)) });
+      body: o.body.map(r => r.map(T)), head: o.head && o.head.map(r => r.map(T)), foot: o.foot && o.foot.map(r => r.map(T)),
+      didParseCell: d => { const cs = o.columnStyles && o.columnStyles[d.column.index]; if (cs && cs.halign && d.section !== 'body') d.cell.styles.halign = cs.halign; } });
     const right = c => Object.fromEntries(c.map(i => [i, { halign: 'right' }]));
     const sub = `${DATA.modelNames.join(', ')}${PROJECT.name ? '  |  ' + PROJECT.name : ''}  |  ${new Date().toLocaleDateString('it-IT')}`;
     drawCharts(true); await wait(30);
