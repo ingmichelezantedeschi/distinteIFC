@@ -98,6 +98,8 @@ tbody tr.sel{background:var(--sel)}
 .matf-row{display:flex;gap:6px}
 .matf-row input{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:4px;font:inherit;text-transform:uppercase}
 .matf-row input::placeholder{text-transform:none}
+.matf-sel{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px}
+.matf-sel label{display:inline-flex;gap:4px;align-items:center;margin-left:4px}
 .matf-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .mchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:2px 9px;cursor:pointer;font-size:12px;background:transparent;color:inherit;font-family:inherit}
 .mchip[aria-pressed="true"]{border-color:var(--pri);background:rgba(47,143,216,.18)}
@@ -135,7 +137,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 <body>
 <div class="wrap" id="app">
   <header>
-    <div><h1>Distinta acciaio <span class="ver">v10</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
+    <div><h1>Distinta acciaio <span class="ver">v11</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
     <button class="btn sm" id="reloadBtn" disabled title="Rilegge gli oggetti dei modelli caricati">Aggiorna</button>
   </header>
   <div class="progress" id="prog"><i></i></div>
@@ -150,6 +152,9 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
         <button class="btn" id="matAll">Tutti</button>
       </div>
       <div class="matf-chips" id="matChips"></div>
+      <div class="matf-sel"><span class="hint">Seleziona nel modello:</span> <span id="matSel"></span>
+        <label class="hint"><input type="checkbox" id="matOnlyU" checked> solo da assegnare</label></div>
+      <div class="hint" id="matSelMsg" aria-live="polite"></div>
     </div>
     <div class="total">
       <div class="row">

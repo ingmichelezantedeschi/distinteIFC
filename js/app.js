@@ -102,8 +102,12 @@
   const grpOf = r => ASSIGN[key(r)] || 'U';
   const effOf = r => { const g = grpOf(r); return g === 'U' && S.unPolicy !== 'U' ? S.unPolicy : g; };
   /* ------------------------------------------------------------ filtro materiale */
-  const matPre = m => { const t = String(m || '').trim().toUpperCase().split(/[\s_\-\/.:,;()]+/)[0]; return t ? t.slice(0, 14) : '(senza)'; };
-  const CONCRETE = /^(CLS|CA|CAP|CALCESTRUZZO|CONCRETE|BETON|BÉTON|C\d{2})/;
+  const matPre = m => {
+    const p = String(m || '').trim().toUpperCase().split(/[\s_\-\/.:,;()]+/).filter(Boolean);
+    if (!p.length) return '(senza)';
+    return (p[0].length <= 2 && p[1] ? p[0] + '_' + p[1] : p[0]).slice(0, 18);
+  };
+  const CONCRETE = /(^|_)(CLS|CA|CAP|CALCESTRUZZO|CONCRETE|BETON|BÉTON|C\d{2})(_|$)/;
   function matPass(rec) {
     const txt = String(S.matTxt || '').toUpperCase().split(/[,;\s]+/).filter(Boolean);
     const p = matPre(rec.material), m = String(rec.material || '').toUpperCase();
@@ -130,6 +134,8 @@
       const on = useTxt ? all.some(e => matPre(e.material) === o.p && matPass(e)) : !(S.matOff || []).includes(o.p);
       return `<button class="mchip" data-mp="${esc(o.p)}" aria-pressed="${on}" title="${esc(o.ex)}" ${useTxt ? 'disabled' : ''}>${esc(o.p)} <span class="hint">${f0(o.n)}</span></button>`;
     }).join('');
+    $('#matSel').innerHTML = list.filter(o => INDEX.size && [...INDEX.values()].some(x => matPre(x.material) === o.p)).map(o =>
+      `<button class="btn sm" data-ms="${esc(o.p)}" aria-pressed="${MATSEL.has(o.p)}" title="Seleziona nel modello tutti gli elementi ${esc(o.p)}">${esc(o.p)}</button>`).join('');
     const out = all.length - DATA.elements.length;
     $('#matInfo').textContent = out ? `· esclusi ${f0(out)} elementi su ${f0(all.length)}` : `· tutti i ${f0(all.length)} elementi inclusi`;
     if (document.activeElement !== $('#matTxt')) $('#matTxt').value = S.matTxt || '';
@@ -138,6 +144,25 @@
     const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return;
     const p = b.dataset.mp, off = new Set(S.matOff || []);
     off.has(p) ? off.delete(p) : off.add(p); S.matOff = [...off]; store.set('tcsteel-settings', S); recompute();
+  });
+  /* selezione per materiale: ogni pulsante aggiunge (o toglie) i suoi elementi alla selezione */
+  const MATSEL = new Set();
+  $('#matSel').addEventListener('click', async e => {
+    const b = e.target.closest('[data-ms]'); if (!b || !API) return;
+    const p = b.dataset.ms, only = $('#matOnlyU').checked;
+    const rows = R.rows.filter(x => matPre(x.material) === p && (!only || grpOf(x) === 'U'));
+    if (!rows.length) { $('#matSelMsg').textContent = `Nessun elemento ${p}${only ? ' da assegnare' : ''}.`; return; }
+    const on = !MATSEL.has(p);
+    on ? MATSEL.add(p) : MATSEL.delete(p);
+    const ids = new Set(rows.map(x => x.id));
+    SEL = on ? [...SEL.filter(x => !ids.has(x.id)), ...rows] : SEL.filter(x => !ids.has(x.id));
+    ACC.clear(); if (MULTI) SEL.forEach(x => ACC.set(x.id, x));
+    renderSel(); renderMat();
+    $('#matSelMsg').textContent = `${on ? 'Aggiunti' : 'Tolti'} ${f0(rows.length)} elementi ${p}. Selezionati in tutto: ${f0(SEL.length)}. Ora puoi premere A, S o D.`;
+    ownSelUntil = Date.now() + 4000;
+    try { await API.viewer.setSelection(TCData.selector(rows), on ? 'add' : 'remove'); } catch (err) { console.warn(err); }
+    ownSelUntil = Date.now() + 1500;
+    grabKeys();
   });
   let matT = null;
   $('#matTxt').addEventListener('input', e => { clearTimeout(matT); matT = setTimeout(() => { S.matTxt = e.target.value.trim(); store.set('tcsteel-settings', S); recompute(); }, 400); });
@@ -280,6 +305,8 @@
     const seq = ++selSeq;
     if (!INDEX.size) return;
     const own = self || Date.now() < ownSelUntil;
+    if (!own && MATSEL.size && !MULTI) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
+    if (own && MATSEL.size) return; // la selezione per materiale la tengo io: evito di rileggere migliaia di oggetti
     const recs = await TCData.expandSelection(API, sel || [], INDEX);
     if (seq !== selSeq) return;
     if (MULTI && !own) {
@@ -299,7 +326,7 @@
     $('#selMsg').textContent = MULTI ? 'Selezione multipla attiva: ogni clic nel modello aggiunge l’oggetto, un secondo clic sullo stesso lo toglie. «Deseleziona» o Esc per ricominciare.' : 'Selezione multipla disattivata.';
   });
   async function clearSel() {
-    const rows = SEL.slice(); ACC.clear(); SEL = []; renderSel();
+    const rows = SEL.slice(); ACC.clear(); SEL = []; MATSEL.clear(); try { renderMat(); } catch (e) {} renderSel();
     if (rows.length) await setSel(rows, 'remove');
   }
   $('#clrSel').addEventListener('click', clearSel);
@@ -349,6 +376,7 @@
     $('#selMsg').textContent = g === 'U' ? `Tolta l’assegnazione a ${f0(SEL.length)} elementi.` : `${f0(SEL.length)} ${SEL.length === 1 ? 'elemento assegnato' : 'elementi assegnati'} al gruppo «${GLABEL[g]}».`;
     if (colorOn) await colorGroups(rows);
     if (hide || MULTI) { ACC.clear(); }
+    if (MATSEL.size) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
     if (hide) {
       const sel = TCData.selector(rows);
       ownSelUntil = Date.now() + 900;
