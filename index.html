@@ -96,6 +96,12 @@ tbody tr.sel{background:var(--sel)}
 .surf-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .surf-row label{display:inline-flex;gap:5px;align-items:center}
 #totS{font-weight:600}
+.selsum{position:sticky;top:0;z-index:5;background:var(--bg);border:1px solid var(--pri);border-radius:6px;padding:7px 10px;margin:0 0 10px}
+.selsum .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.selsum .big{font-size:16px;font-weight:700}
+.selsum details{margin-top:4px;font-size:12px}
+.selsum summary{cursor:pointer;color:var(--muted)}
+.selsum table{font-size:12px}
 .matf{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0 0 10px}
 .matf-h{margin-bottom:6px}
 .matf-row{display:flex;gap:6px}
@@ -140,7 +146,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 <body>
 <div class="wrap" id="app">
   <header>
-    <div><h1>Distinta acciaio <span class="ver">v12</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
+    <div><h1>Distinta acciaio <span class="ver">v13</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
     <button class="btn sm" id="reloadBtn" disabled title="Rilegge gli oggetti dei modelli caricati">Aggiorna</button>
   </header>
   <div class="progress" id="prog"><i></i></div>
@@ -148,6 +154,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
   <div id="banners"></div>
 
   <div id="main" class="hidden">
+    <div class="selsum hidden" id="selSum" aria-live="polite"></div>
     <div class="matf" id="matBox">
       <div class="matf-h"><strong>Filtro materiale</strong> <span class="hint" id="matInfo"></span></div>
       <div class="matf-row">

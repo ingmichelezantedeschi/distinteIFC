@@ -74,6 +74,10 @@ In alto c’è il **Filtro materiale**. L’estensione prende le iniziali del ma
 - Le sigle di una o due lettere prendono anche la parola dopo: `ME_STEEL` e `ME_CONCRETE` sono due pulsanti diversi.
 - **Seleziona nel modello**: un pulsante per materiale seleziona nel visualizzatore tutti i suoi elementi; un altro pulsante li aggiunge, un secondo clic sullo stesso li toglie. Con «solo da assegnare» prende solo quelli non ancora assegnati. Poi premi A, S o D.
 
+### Somma della selezione
+
+Quando selezioni degli elementi nel modello (con un clic, con la selezione multipla, a riquadro o con i pulsanti per materiale), in cima al pannello compare il riquadro **Selezione**: numero di elementi, peso totale, superficie da verniciare e m²/t. Il **dettaglio per profilo** apre la somma profilo per profilo. Il riquadro resta in vista in tutte le schede.
+
 ### Superficie da verniciare / zincare
 
 Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta non si vede nulla.

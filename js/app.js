@@ -381,7 +381,26 @@
     if (g) { e.preventDefault(); if (!SEL.length) { $('#selMsg').textContent = 'Seleziona prima un oggetto nel modello.'; return; } assign(g); }
     else if (e.key === 'Escape') { e.preventDefault(); clearSel(); }
   });
+  /* somma di peso e superficie della selezione, sempre in vista */
+  let selSumOpen = false;
+  function renderSelSum() {
+    const box = $('#selSum'), n = SEL.length;
+    box.classList.toggle('hidden', !n);
+    if (!n) return;
+    const w = sum(SEL, r => r.w), s = sum(SEL, r => r.s), noS = SEL.filter(r => r.s == null).length, noW = SEL.filter(r => r.w == null).length;
+    const by = new Map();
+    for (const r of SEL) { const l = r.group ? r.group.label : (r.profile || 'n.d.'); let o = by.get(l); if (!o) by.set(l, o = { l, n: 0, w: 0, s: 0 }); o.n++; o.w += r.w || 0; o.s += r.s || 0; }
+    const list = [...by.values()].sort((a, b) => b.w - a.w);
+    box.innerHTML = `<div class="row"><span><strong>Selezione</strong> <span class="hint">${f0(n)} element${n === 1 ? 'o' : 'i'}</span></span>
+      <span class="big num">${f0(w)} kg · ${fS(s)} m²</span></div>
+      <div class="hint num">${f2(w / 1000)} t${w ? ` · ${fS(s / (w / 1000))} m²/t` : ''}${noS ? ` · ${f0(noS)} senza superficie` : ''}${noW ? ` · ${f0(noW)} senza peso` : ''}</div>
+      ${list.length > 1 || n > 1 ? `<details ${selSumOpen ? 'open' : ''}><summary>Dettaglio per profilo (${f0(list.length)})</summary>${table([
+        { h: 'Profilo', f: o => esc(o.l) }, { h: 'N.', r: 1, f: o => f0(o.n) }, { h: 'kg', r: 1, f: o => f0(o.w) }, { h: 'm²', r: 1, f: o => fS(o.s) }
+      ], list.slice(0, 40), ['Totale', f0(n), f0(w), fS(s)])}${list.length > 40 ? `<div class="hint">… e altri ${f0(list.length - 40)} profili</div>` : ''}</details>` : ''}`;
+    const d = box.querySelector('details'); if (d) d.addEventListener('toggle', () => { selSumOpen = d.open; });
+  }
   function renderSel() {
+    renderSelSum();
     const n = SEL.length, w = sum(SEL, r => r.w);
     ['#toA', '#toS', '#toO', '#toU', '#addTouch', '#addSame'].forEach(id => $(id).disabled = !n);
     if (!n) { $('#selWhat').innerHTML = '<span class="hint">Seleziona nel modello una trave, delle piastre o un intero assieme, poi scegli il gruppo.</span>'; return; }
