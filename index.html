@@ -11,10 +11,11 @@
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <style>
 :root{
-  --bg:#FFFFFF; --soft:#F1F1F6; --line:#D7D9E0; --ink:#252A2E; --muted:#6A6E79; --pri:#0063A3; --pri-ink:#FFFFFF;
-  --asm:#D2552D; --asm-soft:#FBE7E0; --sci:#3A87C8; --sci-soft:#E1EEF8; --oth:#7E57A8; --oth-soft:#EEE7F5; --una:#AEB4BA; --una-soft:#EEF0F2;
-  --c-light:#93AECB; --c-heavy:#3D6995; --c-vheavy:#14314E; --c-plate:#B5862A; --c-weld:#86475A; --c-nd:#A3A8A3;
-  --warn:#9A5B12; --warn-bg:#FBF0DD; --ok-bg:#E3F1E7; --ok:#24603A;
+  color-scheme:dark;
+  --bg:#000000; --soft:#16181B; --line:#33373D; --ink:#E9EBEE; --muted:#9AA1AA; --pri:#2F8FD8; --pri-ink:#FFFFFF;
+  --asm:#D2552D; --asm-soft:#3A1C12; --sci:#3A87C8; --sci-soft:#10283C; --oth:#7E57A8; --oth-soft:#271C35; --una:#AEB4BA; --una-soft:#1C1F23;
+  --c-light:#A9C4E0; --c-heavy:#4F86BF; --c-vheavy:#1F4E80; --c-plate:#B5862A; --c-weld:#86475A; --c-nd:#A3A8A3;
+  --warn:#E8A54B; --warn-bg:#33240F; --ok-bg:#12301C; --ok:#7BD69A; --sel:#123250;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Open Sans","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
@@ -35,7 +36,7 @@ header .sub{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .btn.sci{background:var(--sci);border-color:var(--sci);color:#fff}
 .btn.oth{background:var(--oth);border-color:var(--oth);color:#fff}
 .btn.big{padding:9px 10px;font-weight:600;flex:1}
-.btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn[aria-pressed="true"]{background:var(--pri);border-color:var(--pri);color:#fff}
 .progress{height:3px;background:var(--soft);margin-top:10px;display:none}
 .progress i{display:block;height:100%;width:0;background:var(--pri)}
 .status{color:var(--muted);font-size:12px;margin-top:6px;min-height:1.4em}
@@ -66,7 +67,7 @@ td.r,th.r{text-align:right}
 tfoot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 tbody tr.click{cursor:pointer}
 tbody tr.click:hover{background:var(--soft)}
-tbody tr.sel{background:#E5F0FA}
+tbody tr.sel{background:var(--sel)}
 .tscroll{overflow-x:auto}
 .chip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 .cbox{position:relative;height:210px;margin:6px 0}
@@ -75,7 +76,7 @@ tbody tr.sel{background:#E5F0FA}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
 .seg button{border:0;background:var(--bg);padding:4px 8px;cursor:pointer;font-size:12px}
 .seg button+button{border-left:1px solid var(--line)}
-.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button[aria-pressed="true"]{background:var(--pri);color:#fff}
 .selbox{border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--soft)}
 .selbox .what{font-size:13px;min-height:2.6em}
 .selbox .what strong{font-size:15px}
@@ -88,10 +89,20 @@ tbody tr.sel{background:#E5F0FA}
 .grp.a{background:var(--asm-soft)} .grp.a .k{color:var(--asm)}
 .grp.s{background:var(--sci-soft)} .grp.s .k{color:var(--sci)}
 .grp.o{background:var(--oth-soft)} .grp.o .k{color:var(--oth)}
-.grp.u{background:var(--una-soft)} .grp.u .k{color:#555}
+.grp.u{background:var(--una-soft)} .grp.u .k{color:var(--muted)}
 .grp .s .nb{display:none}
 .grp .acts{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
 .grp .acts .btn{padding:2px 6px;font-size:11px}
+.matf{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0 0 10px}
+.matf-h{margin-bottom:6px}
+.matf-row{display:flex;gap:6px}
+.matf-row input{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:4px;font:inherit;text-transform:uppercase}
+.matf-row input::placeholder{text-transform:none}
+.matf-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.mchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:2px 9px;cursor:pointer;font-size:12px;background:transparent;color:inherit;font-family:inherit}
+.mchip[aria-pressed="true"]{border-color:var(--pri);background:rgba(47,143,216,.18)}
+.mchip[aria-pressed="false"]{opacity:.55;text-decoration:line-through}
+.mchip .hint{text-decoration:none}
 details.set{margin-top:12px;border:1px solid var(--line);border-radius:6px}
 details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 .setg{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:0 10px 10px}
@@ -99,6 +110,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 .setg input,.setg select{width:100%;border:1px solid var(--line);border-radius:4px;padding:4px 6px}
 .setg .full{grid-column:1/-1}
 .btn kbd{font:600 10px/1 "Open Sans",system-ui,sans-serif;border:1px solid rgba(255,255,255,.6);border-radius:3px;padding:2px 4px;margin-left:4px;opacity:.85}
+.ver{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:0 6px;margin-left:4px;vertical-align:2px}
 .keystate{font-size:11px;padding:2px 7px;border-radius:10px;background:var(--soft);color:var(--muted)}
 .keystate.on{background:var(--ok-bg);color:var(--ok)}
 .saveinfo{font-size:11px;color:var(--muted);margin-top:4px;border-top:1px solid var(--line);padding-top:5px}
@@ -123,7 +135,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 <body>
 <div class="wrap" id="app">
   <header>
-    <div><h1>Distinta acciaio</h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
+    <div><h1>Distinta acciaio <span class="ver">v08</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
     <button class="btn sm" id="reloadBtn" disabled title="Rilegge gli oggetti dei modelli caricati">Aggiorna</button>
   </header>
   <div class="progress" id="prog"><i></i></div>
@@ -131,6 +143,14 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
   <div id="banners"></div>
 
   <div id="main" class="hidden">
+    <div class="matf" id="matBox">
+      <div class="matf-h"><strong>Filtro materiale</strong> <span class="hint" id="matInfo"></span></div>
+      <div class="matf-row">
+        <input id="matTxt" type="text" placeholder="Iniziali da includere, es. ACC (vuoto = usa i pulsanti)" aria-label="Iniziali dei materiali da includere">
+        <button class="btn" id="matAll">Tutti</button>
+      </div>
+      <div class="matf-chips" id="matChips"></div>
+    </div>
     <div class="total">
       <div class="row">
         <div><div class="k">Peso totale carpenteria</div><div class="v num" id="totKg">–</div></div>

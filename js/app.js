@@ -11,7 +11,7 @@
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
-  const CATCOL = { light: '#93AECB', heavy: '#3D6995', vheavy: '#14314E', weld: '#86475A', plate: '#B5862A', nd: '#A3A8A3' };
+  const CATCOL = { light: '#A9C4E0', heavy: '#4F86BF', vheavy: '#1F4E80', weld: '#86475A', plate: '#B5862A', nd: '#A3A8A3' };
   const CATLABEL = Object.fromEntries(IFC.CATS.map(c => [c.k, c.label]));
   const CATORDER = ['light', 'heavy', 'vheavy', 'weld', 'plate', 'nd'];
   const GCOL = { A: '#D2552D', S: '#3A87C8', O: '#7E57A8', U: '#AEB4BA' };
@@ -82,6 +82,7 @@
         $('#reloadBtn').disabled = false; return;
       }
       IFC.checkUnits(d, S.density);
+      d.allElements = d.elements;
       DATA = d;
       $('#modelInfo').textContent = (d.modelNames.join(', ') || 'Modello') + (PROJECT.name ? ' · ' + PROJECT.name : '');
       setStatus(`Letti ${f0(d.elements.length)} elementi di carpenteria${d.fasteners.length ? ` e ${f0(d.fasteners.length)} di bulloneria` : ''} in ${F1.format((performance.now() - t0) / 1000)} s.`);
@@ -100,7 +101,50 @@
   const key = r => r.guid || r.id;
   const grpOf = r => ASSIGN[key(r)] || 'U';
   const effOf = r => { const g = grpOf(r); return g === 'U' && S.unPolicy !== 'U' ? S.unPolicy : g; };
+  /* ------------------------------------------------------------ filtro materiale */
+  const matPre = m => { const t = String(m || '').trim().toUpperCase().split(/[\s_\-\/.:,;()]+/)[0]; return t ? t.slice(0, 14) : '(senza)'; };
+  const CONCRETE = /^(CLS|CA|CAP|CALCESTRUZZO|CONCRETE|BETON|BÉTON|C\d{2})/;
+  function matPass(rec) {
+    const txt = String(S.matTxt || '').toUpperCase().split(/[,;\s]+/).filter(Boolean);
+    const p = matPre(rec.material), m = String(rec.material || '').toUpperCase();
+    if (txt.length) return txt.some(t => m.startsWith(t) || p.startsWith(t));
+    return !(S.matOff || []).includes(p);
+  }
+  function applyMatFilter() {
+    if (!DATA.allElements) DATA.allElements = DATA.elements;
+    // materiali visti per la prima volta: il calcestruzzo parte escluso
+    const pres = [...new Set(DATA.allElements.map(e => matPre(e.material)))], seen = new Set(S.matSeen || []);
+    const fresh = pres.filter(p => !seen.has(p));
+    if (fresh.length) {
+      const off = new Set(S.matOff || []);
+      if (pres.some(p => !CONCRETE.test(p))) fresh.filter(p => CONCRETE.test(p)).forEach(p => off.add(p));
+      S.matOff = [...off]; S.matSeen = [...seen, ...fresh].slice(-500); store.set('tcsteel-settings', S);
+    }
+    DATA.elements = DATA.allElements.filter(matPass);
+  }
+  function renderMat() {
+    const all = DATA.allElements || DATA.elements, by = new Map();
+    for (const e of all) { const p = matPre(e.material); let o = by.get(p); if (!o) by.set(p, o = { p, n: 0, ex: e.material || '' }); o.n++; }
+    const list = [...by.values()].sort((a, b) => b.n - a.n), useTxt = !!String(S.matTxt || '').trim();
+    $('#matChips').innerHTML = list.map(o => {
+      const on = useTxt ? all.some(e => matPre(e.material) === o.p && matPass(e)) : !(S.matOff || []).includes(o.p);
+      return `<button class="mchip" data-mp="${esc(o.p)}" aria-pressed="${on}" title="${esc(o.ex)}" ${useTxt ? 'disabled' : ''}>${esc(o.p)} <span class="hint">${f0(o.n)}</span></button>`;
+    }).join('');
+    const out = all.length - DATA.elements.length;
+    $('#matInfo').textContent = out ? `· esclusi ${f0(out)} elementi su ${f0(all.length)}` : `· tutti i ${f0(all.length)} elementi inclusi`;
+    if (document.activeElement !== $('#matTxt')) $('#matTxt').value = S.matTxt || '';
+  }
+  $('#matChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-mp]'); if (!b || b.disabled) return;
+    const p = b.dataset.mp, off = new Set(S.matOff || []);
+    off.has(p) ? off.delete(p) : off.add(p); S.matOff = [...off]; store.set('tcsteel-settings', S); recompute();
+  });
+  let matT = null;
+  $('#matTxt').addEventListener('input', e => { clearTimeout(matT); matT = setTimeout(() => { S.matTxt = e.target.value.trim(); store.set('tcsteel-settings', S); recompute(); }, 400); });
+  $('#matAll').addEventListener('click', () => { S.matTxt = ''; S.matOff = []; $('#matTxt').value = ''; store.set('tcsteel-settings', S); recompute(); });
+
   function recompute() {
+    applyMatFilter();
     R = IFC.compute(DATA, S);
     INDEX = new Map(R.rows.map(r => [r.id, r]));
     computeWork();
@@ -130,7 +174,7 @@
       <tbody>${rows.map((r, i) => `<tr ${rowAttr ? rowAttr(r, i) : ''}>${cols.map(c => `<td class="${c.r ? 'r num' : ''}">${c.f(r)}</td>`).join('')}</tr>`).join('')}</tbody>
       ${foot ? `<tfoot><tr>${cols.map((c, i) => `<td class="${c.r ? 'r num' : ''}">${foot[i] ?? ''}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
   }
-  function renderAll() { renderHead(); renderSum(); renderBom(); renderWork(); renderSel(); renderUndo(); renderSave(); renderKeys(); renderIfcGroups(); }
+  function renderAll() { renderMat(); renderHead(); renderSum(); renderBom(); renderWork(); renderSel(); renderUndo(); renderSave(); renderKeys(); renderIfcGroups(); }
 
   function renderHead() {
     $('#totKg').innerHTML = `${f0(R.total)}<small>kg</small>`;
@@ -500,22 +544,23 @@
   function drawCharts(exp) {
     if (!R || typeof Chart === 'undefined') return;
     const P = exp ? 'x' : 'ch';
-    Chart.defaults.font.family = '"Open Sans","Segoe UI",system-ui,sans-serif'; Chart.defaults.color = '#6A6E79';
+    Chart.defaults.font.family = '"Open Sans","Segoe UI",system-ui,sans-serif';
+    const INK = exp ? INK : '#E9EBEE', MUT = exp ? '#6A6E79' : '#9AA1AA', GRID = exp ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.12)', BG = exp ? '#fff' : '#000';
     const kg = v => F0.format(v);
-    const base = { responsive: true, maintainAspectRatio: false, animation: { duration: 200 }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${kg(c.raw)} kg` } } } };
+    const base = { color: MUT, responsive: true, maintainAspectRatio: false, animation: { duration: 200 }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${kg(c.raw)} kg` } } } };
     const cats = CATORDER.filter(k => R.cats[k].w > 0);
-    mk(P + 'Cat', { type: 'doughnut', data: { labels: cats.map(k => CATLABEL[k]), datasets: [{ data: cats.map(k => R.cats[k].w), backgroundColor: cats.map(k => CATCOL[k]), borderColor: '#fff', borderWidth: 2 }] },
-      options: { ...base, cutout: '58%', plugins: { ...base.plugins, legend: { display: true, position: 'right', labels: { boxWidth: 10, color: '#252A2E', generateLabels: () => cats.map((k, i) => ({ text: `${CATLABEL[k]} ${F1.format(R.cats[k].w / R.total * 100)} %`, fillStyle: CATCOL[k], strokeStyle: CATCOL[k], index: i })) } } } } });
+    mk(P + 'Cat', { type: 'doughnut', data: { labels: cats.map(k => CATLABEL[k]), datasets: [{ data: cats.map(k => R.cats[k].w), backgroundColor: cats.map(k => CATCOL[k]), borderColor: BG, borderWidth: 2 }] },
+      options: { ...base, cutout: '58%', plugins: { ...base.plugins, legend: { display: true, position: 'right', labels: { boxWidth: 10, color: INK, generateLabels: () => cats.map((k, i) => ({ text: `${CATLABEL[k]} ${F1.format(R.cats[k].w / R.total * 100)} %`, fillStyle: CATCOL[k], strokeStyle: CATCOL[k], fontColor: INK, index: i })) } } } } });
     const fams = R.families.slice(0, 12), kinds = ['light', 'heavy', 'vheavy', 'weld', 'nd'];
     mk(P + 'Fam', { type: 'bar', data: { labels: fams.map(f => f.family + (f.kind === 'weld' ? ' (sald.)' : '')), datasets: kinds.map(k => ({ label: CATLABEL[k], data: fams.map(f => f.cats[k] || 0), backgroundColor: CATCOL[k], stack: 's' })) },
-      options: { ...base, indexAxis: 'y', scales: { x: { stacked: true, ticks: { callback: kg } }, y: { stacked: true, grid: { display: false }, ticks: { color: '#252A2E' } } } } });
+      options: { ...base, indexAxis: 'y', scales: { x: { stacked: true, ticks: { callback: kg, color: MUT }, grid: { color: GRID }, border: { color: GRID } }, y: { stacked: true, grid: { display: false }, ticks: { color: INK } } } } });
     if (!exp) return;
     const top = R.groups.filter(g => g.kind !== 'plate').sort((a, b) => b.w - a.w).slice(0, 15);
     mk('xTop', { type: 'bar', data: { labels: top.map(g => g.label + (g.kgm ? `  (${F1.format(g.kgm)} kg/m)` : '')), datasets: [{ data: top.map(g => g.w), backgroundColor: top.map(g => CATCOL[g.cat]) }] },
-      options: { ...base, indexAxis: 'y', scales: { x: { ticks: { callback: kg } }, y: { grid: { display: false }, ticks: { color: '#252A2E', font: { size: 11 } } } } } });
+      options: { ...base, indexAxis: 'y', scales: { x: { ticks: { callback: kg, color: MUT }, grid: { color: GRID }, border: { color: GRID } }, y: { grid: { display: false }, ticks: { color: INK, font: { size: 11 } } } } } });
     const gs = GK.filter(g => W.T[g].n);
     mk('xWork', { type: 'bar', data: { labels: gs.map(g => GLABEL[g]), datasets: [{ label: 'Profili', data: gs.map(g => W.T[g].prof), backgroundColor: gs.map(g => GCOL[g]), stack: 's' }, { label: 'Piastre', data: gs.map(g => W.T[g].pl), backgroundColor: gs.map(g => GCOL[g] + '99'), stack: 's' }] },
-      options: { ...base, indexAxis: 'y', plugins: { ...base.plugins, legend: { display: true, labels: { color: '#252A2E', boxWidth: 10 } } }, scales: { x: { stacked: true, ticks: { callback: kg } }, y: { stacked: true, grid: { display: false }, ticks: { color: '#252A2E' } } } } });
+      options: { ...base, indexAxis: 'y', plugins: { ...base.plugins, legend: { display: true, labels: { color: INK, boxWidth: 10 } } }, scales: { x: { stacked: true, ticks: { callback: kg, color: MUT }, grid: { color: GRID }, border: { color: GRID } }, y: { stacked: true, grid: { display: false }, ticks: { color: INK } } } } });
   }
 
   /* ------------------------------------------------------------ salvataggio file */

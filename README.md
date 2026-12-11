@@ -64,6 +64,14 @@ Serve essere **amministratore del progetto**.
 - Le assegnazioni sono legate all’identificativo IFC (GUID), quindi restano valide anche con una nuova versione del modello.
 - **Esporta / Importa assegnazioni** resta disponibile come copia di sicurezza.
 
+### Filtro materiale
+
+In alto c’è il **Filtro materiale**. L’estensione prende le iniziali del materiale (la parte prima del primo `_`, spazio o trattino: `CLS_PRE_C35/45…` → **CLS**, `ACC_S355` → **ACC**) e mostra un pulsante per ciascuna, con il numero di elementi.
+
+- Clicca un pulsante per escludere o includere quel materiale. Distinte, report, gruppi e IFC per gruppo usano solo gli elementi inclusi.
+- Oppure scrivi le iniziali da tenere, per esempio `ACC` oppure `ACC, S355`: vengono inclusi solo i materiali che iniziano così.
+- Il calcestruzzo (CLS, CA, CAP, C25…) parte escluso la prima volta che compare. **Tutti** rimette dentro tutto.
+
 ### Tasti rapidi e selezione multipla
 
 - Clicca un oggetto nel modello e premi **A** (Assemblati), **S** (Sciolti) o **D** (Scale/altro). **Esc** deseleziona, **Ctrl+Z** annulla.
