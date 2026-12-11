@@ -168,25 +168,43 @@
   $('#matTxt').addEventListener('input', e => { clearTimeout(matT); matT = setTimeout(() => { S.matTxt = e.target.value.trim(); store.set('tcsteel-settings', S); recompute(); }, 400); });
   $('#matAll').addEventListener('click', () => { S.matTxt = ''; S.matOff = []; $('#matTxt').value = ''; store.set('tcsteel-settings', S); recompute(); });
 
+  /* ------------------------------------------------------------ superficie */
+  let SURF = { src: {}, miss: 0 };
+  const SON = () => !!S.showSurf;
+  const fS = v => v == null || !isFinite(v) ? '–' : F1.format(v);
+  function surfAgg() {
+    SURF = Surface.apply(R.rows, S.density || 7850);
+    for (const k of Object.keys(R.cats)) R.cats[k].s = 0;
+    for (const g of R.groups) { g.s = Surface.sumS(g.rows); g.sMiss = g.rows.filter(r => r.s == null).length; if (R.cats[g.cat]) R.cats[g.cat].s += g.s; }
+    R.totalS = Surface.sumS(R.rows);
+    const fm = new Map(R.groups.filter(g => g.kind !== 'plate').map(g => [g.family + '|' + g.kind, 0]));
+    for (const g of R.groups) if (g.kind !== 'plate') fm.set(g.family + '|' + g.kind, fm.get(g.family + '|' + g.kind) + g.s);
+    for (const f of R.families) f.s = fm.get(f.family + '|' + f.kind) || 0;
+  }
+  if (S.showSurf === undefined) S.showSurf = false;
+  $('#showSurf').checked = !!S.showSurf;
+  $('#showSurf').addEventListener('change', e => { S.showSurf = e.target.checked; store.set('tcsteel-settings', S); renderAll(); });
+
   function recompute() {
     applyMatFilter();
     R = IFC.compute(DATA, S);
+    surfAgg();
     INDEX = new Map(R.rows.map(r => [r.id, r]));
     computeWork();
     renderAll();
   }
   function computeWork() {
-    const z = () => ({ prof: 0, pl: 0, nProf: 0, nPl: 0, w: 0, n: 0, rows: [] });
+    const z = () => ({ prof: 0, pl: 0, nProf: 0, nPl: 0, w: 0, n: 0, s: 0, rows: [] });
     const T = { A: z(), S: z(), O: z(), U: z() }, byP = new Map();
     let manual = 0;
     for (const r of R.rows) {
       const g = effOf(r), t = T[g], w = r.w || 0;
       if (grpOf(r) !== 'U') manual++;
-      t.rows.push(r); t.n++; t.w += w;
+      t.rows.push(r); t.n++; t.w += w; t.s += r.s || 0;
       if (r.kind === 'plate') { t.pl += w; t.nPl++; } else { t.prof += w; t.nProf++; }
       const lbl = r.group ? r.group.label : (r.profile || 'n.d.');
-      let p = byP.get(lbl); if (!p) byP.set(lbl, p = { label: lbl, kind: r.kind, A: 0, S: 0, O: 0, U: 0, nA: 0, nS: 0, nO: 0, nU: 0, n: 0, w: 0, group: r.group });
-      p[g] += w; p['n' + g]++; p.n++; p.w += w;
+      let p = byP.get(lbl); if (!p) byP.set(lbl, p = { label: lbl, kind: r.kind, A: 0, S: 0, O: 0, U: 0, nA: 0, nS: 0, nO: 0, nU: 0, sA: 0, sS: 0, sO: 0, sU: 0, n: 0, w: 0, s: 0, group: r.group });
+      p[g] += w; p['n' + g]++; p.n++; p.w += w; p['s' + g] += r.s || 0; p.s += r.s || 0;
     }
     W = { T, byProfile: [...byP.values()].sort((a, b) => b.w - a.w), manual };
   }
@@ -205,6 +223,7 @@
     $('#totKg').innerHTML = `${f0(R.total)}<small>kg</small>`;
     $('#totT').textContent = `${f2(R.total / 1000)} t`;
     $('#totN').textContent = `${f0(R.rows.length)} elementi`;
+    $('#totS').textContent = SON() ? `${fS(R.totalS)} m² · ${fS(R.total ? R.totalS / (R.total / 1000) : null)} m²/t` : '';
     $('#catBar').innerHTML = CATORDER.map(k => R.cats[k].w > 0 ? `<span style="flex:${R.cats[k].w} 1 0;background:${CATCOL[k]}" title="${CATLABEL[k]}"></span>` : '').join('');
     $('#catLeg').innerHTML = CATORDER.filter(k => R.cats[k].n).map(k => `<span><span class="sw" style="background:${CATCOL[k]}"></span>${CATLABEL[k].replace('Profilati ', '').replace('Profili ', '')} ${f1(R.cats[k].w / R.total * 100)} %</span>`).join('');
     const notes = (DATA.unitNotes || []).filter(n => n.level !== 'ok');
@@ -217,8 +236,9 @@
       { h: 'Categoria', f: k => chip(k) },
       { h: 'Elementi', r: 1, f: k => f0(R.cats[k].n) },
       { h: 'Peso (kg)', r: 1, f: k => f0(R.cats[k].w) },
-      { h: '%', r: 1, f: k => f1(R.cats[k].w / R.total * 100) }
-    ], rows, ['Totale', f0(R.rows.length), f0(R.total), '100,0']);
+      { h: '%', r: 1, f: k => f1(R.cats[k].w / R.total * 100) },
+      ...(SON() ? [{ h: 'm²', r: 1, f: k => fS(R.cats[k].s) }] : [])
+    ], rows, ['Totale', f0(R.rows.length), f0(R.total), '100,0', ...(SON() ? [fS(R.totalS)] : [])]);
     const crit = `Leggeri fino a ${f0(R.t1)} kg/m, pesanti fino a ${f0(R.t2)} kg/m, molto pesanti oltre.`;
     const src = Object.entries(R.src).map(([k, n]) => `${f0(n)} con peso da ${esc(k === 'geometria' ? 'sezione × lunghezza' : k)}`).join(', ');
     const noProf = R.rows.filter(r => !r.profile && r.kind !== 'plate').length;
@@ -226,6 +246,7 @@
     $('#qa').innerHTML = [crit, src ? src + '.' : '', R.missing ? `<span style="color:var(--warn)">${f0(R.missing)} elementi senza peso: esclusi dal totale.</span>` : 'Tutti gli elementi hanno un peso.',
       noProf ? `${f0(noProf)} elementi senza un nome di profilo riconoscibile.` : '',
       dev ? `${f0(dev)} profili con peso/m diverso di oltre il 15 % dal catalogo.` : '',
+      SON() ? `Superficie: ${Object.entries(SURF.src).map(([k, n]) => `${f0(n)} da ${esc(k)}`).join(', ')}${SURF.miss ? `; <span style="color:var(--warn)">${f0(SURF.miss)} elementi senza superficie calcolabile</span>` : ''}.` : '',
       R.boltsN ? `Bulloneria esclusa dal totale: ${f0(R.boltsN)} pezzi${R.boltsW ? `, ${f0(R.boltsW)} kg` : ''}.` : ''].filter(Boolean).map(x => `<div>${x}</div>`).join('');
     if (tab === 'sum') drawCharts(false);
   }
@@ -238,27 +259,31 @@
       html = table([
         { h: 'Profilo', f: g => `<strong>${esc(g.label)}</strong><br><span class="hint">${CATLABEL[g.cat].replace('Profilati ', '').replace('Profili ', '')}${g.material ? ' · ' + esc(g.material) : ''}</span>` },
         { h: 'N.', r: 1, f: g => f0(g.n) }, { h: 'kg/m', r: 1, f: g => g.kgm ? f1(g.kgm) : '–' },
-        { h: 'm', r: 1, f: g => g.L ? f1(g.L) : '–' }, { h: 'kg', r: 1, f: g => f0(g.w) }
-      ], rows, ['Totale', f0(sum(rows, g => g.n)), '', f1(sum(rows, g => g.L)), f0(sum(rows, g => g.w))], (g, i) => `class="click" data-g="${i}"`);
+        { h: 'm', r: 1, f: g => g.L ? f1(g.L) : '–' }, { h: 'kg', r: 1, f: g => f0(g.w) },
+        ...(SON() ? [{ h: 'm²', r: 1, f: g => g.s ? fS(g.s) + (g.sMiss ? '*' : '') : '–' }] : [])
+      ], rows, ['Totale', f0(sum(rows, g => g.n)), '', f1(sum(rows, g => g.L)), f0(sum(rows, g => g.w)), ...(SON() ? [fS(sum(rows, g => g.s))] : [])], (g, i) => `class="click" data-g="${i}"`);
       bindRows(rows);
     } else if (bomView === 'plate') {
       const rows = R.groups.filter(g => g.kind === 'plate' && (!q || g.label.toUpperCase().includes(q))).sort((a, b) => (a.th ?? 1e9) - (b.th ?? 1e9));
       html = table([
         { h: 'Spessore', f: g => `<strong>${esc(g.label)}</strong>${g.material ? `<br><span class="hint">${esc(g.material)}</span>` : ''}` },
-        { h: 'N.', r: 1, f: g => f0(g.n) }, { h: 'm²', r: 1, f: g => g.th ? f1(g.w / d / (g.th / 1000)) : '–' }, { h: 'kg', r: 1, f: g => f0(g.w) }
-      ], rows, ['Totale', f0(sum(rows, g => g.n)), '', f0(sum(rows, g => g.w))], (g, i) => `class="click" data-g="${i}"`);
+        { h: 'N.', r: 1, f: g => f0(g.n) }, { h: 'm² lamiera', r: 1, f: g => g.th ? f1(g.w / d / (g.th / 1000)) : '–' }, { h: 'kg', r: 1, f: g => f0(g.w) },
+        ...(SON() ? [{ h: 'm² da verniciare', r: 1, f: g => fS(g.s) }] : [])
+      ], rows, ['Totale', f0(sum(rows, g => g.n)), '', f0(sum(rows, g => g.w)), ...(SON() ? [fS(sum(rows, g => g.s))] : [])], (g, i) => `class="click" data-g="${i}"`);
       bindRows(rows);
     } else if (bomView === 'fam') {
       const rows = R.families.filter(f => !q || f.family.includes(q));
       html = table([
         { h: 'Famiglia', f: f => `<strong>${esc(f.family)}</strong>${f.kind === 'weld' ? ' <span class="hint">saldati</span>' : ''}` },
-        { h: 'Profili', r: 1, f: f => f0(f.p) }, { h: 'N.', r: 1, f: f => f0(f.n) }, { h: 'm', r: 1, f: f => f1(f.L) }, { h: 'kg', r: 1, f: f => f0(f.w) }
-      ], rows, ['Totale', f0(sum(rows, f => f.p)), f0(sum(rows, f => f.n)), f1(sum(rows, f => f.L)), f0(sum(rows, f => f.w))]);
+        { h: 'Profili', r: 1, f: f => f0(f.p) }, { h: 'N.', r: 1, f: f => f0(f.n) }, { h: 'm', r: 1, f: f => f1(f.L) }, { h: 'kg', r: 1, f: f => f0(f.w) },
+        ...(SON() ? [{ h: 'm²', r: 1, f: f => fS(f.s) }] : [])
+      ], rows, ['Totale', f0(sum(rows, f => f.p)), f0(sum(rows, f => f.n)), f1(sum(rows, f => f.L)), f0(sum(rows, f => f.w)), ...(SON() ? [fS(sum(rows, f => f.s))] : [])]);
     } else {
       html = R.bolts.length ? table([{ h: 'Tipo', f: b => esc(b.label) }, { h: 'Pezzi', r: 1, f: b => f0(b.n) }, { h: 'kg', r: 1, f: b => b.wn ? f1(b.w) : '–' }],
         R.bolts.filter(b => !q || b.label.toUpperCase().includes(q)), ['Totale', f0(R.boltsN), R.boltsW ? f1(R.boltsW) : '–']) + '<p class="hint">La bulloneria non entra nel peso della carpenteria.</p>'
         : '<div class="empty">Nel modello non c’è bulloneria.</div>';
     }
+    if (SON() && (bomView === 'prof') && R.groups.some(g => g.sMiss)) html += '<p class="hint">* superficie parziale: alcuni elementi non hanno dati per calcolarla.</p>';
     $('#bomTable').innerHTML = html;
     function bindRows(rows) { setTimeout(() => $('#bomTable').querySelectorAll('tr[data-g]').forEach(tr => tr.addEventListener('click', () => {
       $('#bomTable').querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel');
@@ -274,7 +299,7 @@
     try { renderIfcGroups(); } catch (e) {}
     const T = W.T, tot = totW(T) || 1;
     const card = (g, cls) => `<div class="grp ${cls}"><div class="k">${GLABEL[g]}</div><div class="v num">${f0(T[g].w)} kg</div>
-      <div class="s num">${f1(T[g].w / tot * 100)} % · ${f0(T[g].n)} el.<br><span class="nb">· </span>profili ${f0(T[g].prof)} kg<br><span class="nb">· </span>piastre ${f0(T[g].pl)} kg</div>
+      <div class="s num">${f1(T[g].w / tot * 100)} % · ${f0(T[g].n)} el.<br><span class="nb">· </span>profili ${f0(T[g].prof)} kg<br><span class="nb">· </span>piastre ${f0(T[g].pl)} kg${SON() ? `<br><span class="nb">· </span>${fS(T[g].s)} m²` : ''}</div>
       <div class="acts"><button class="btn" data-gsel="${g}" ${T[g].n ? '' : 'disabled'}>Seleziona</button><button class="btn" data-gonly="${g}" ${T[g].n ? '' : 'disabled'}>Solo questi</button></div></div>`;
     const showU = S.unPolicy === 'U' || T.U.n;
     const shown = GK.filter(g => g !== 'U' || showU);
@@ -601,17 +626,19 @@
   const r1 = v => v == null ? null : Math.round(v * 10) / 10, r2 = v => v == null ? null : Math.round(v * 100) / 100;
 
   function sheets() {
-    const cat = CATORDER.filter(k => R.cats[k].n).map(k => ({ Categoria: CATLABEL[k], Profili: R.cats[k].profiles, Elementi: R.cats[k].n, 'Lunghezza (m)': r2(R.cats[k].L), 'Peso (kg)': r1(R.cats[k].w), '% sul totale': r1(R.cats[k].w / R.total * 100) }));
-    cat.push({ Categoria: 'TOTALE CARPENTERIA', Elementi: R.rows.length, 'Peso (kg)': r1(R.total), '% sul totale': 100 });
+    const on = SON(), S2 = (o, v) => { if (on) o['Superficie (m²)'] = v == null ? null : r1(v); return o; };
+    const cat = CATORDER.filter(k => R.cats[k].n).map(k => S2({ Categoria: CATLABEL[k], Profili: R.cats[k].profiles, Elementi: R.cats[k].n, 'Lunghezza (m)': r2(R.cats[k].L), 'Peso (kg)': r1(R.cats[k].w), '% sul totale': r1(R.cats[k].w / R.total * 100) }, R.cats[k].s));
+    cat.push(S2({ Categoria: 'TOTALE CARPENTERIA', Elementi: R.rows.length, 'Peso (kg)': r1(R.total), '% sul totale': 100 }, R.totalS));
     if (R.boltsN) cat.push({ Categoria: 'Bulloneria (esclusa)', Elementi: R.boltsN, 'Peso (kg)': R.boltsW ? r1(R.boltsW) : null });
-    const T = W.T, lav = GK.filter(g => T[g].n).map(g => ({ Gruppo: GLABEL[g], 'Profili (kg)': r1(T[g].prof), 'Pezzi profili': T[g].nProf, 'Piastre (kg)': r1(T[g].pl), 'Pezzi piastre': T[g].nPl, 'Totale (kg)': r1(T[g].w), '%': r1(T[g].w / (totW(T) || 1) * 100) }));
+    const T = W.T, lav = GK.filter(g => T[g].n).map(g => S2({ Gruppo: GLABEL[g], 'Profili (kg)': r1(T[g].prof), 'Pezzi profili': T[g].nProf, 'Piastre (kg)': r1(T[g].pl), 'Pezzi piastre': T[g].nPl, 'Totale (kg)': r1(T[g].w), '%': r1(T[g].w / (totW(T) || 1) * 100) }, T[g].s));
     lav.push({}); W.byProfile.forEach(p => lav.push({ Gruppo: p.label, 'Assemblati (kg)': r1(p.A), 'Sciolti (kg)': r1(p.S), 'Scale/altro (kg)': r1(p.O), 'Da assegnare (kg)': r1(p.U) }));
     const prof = R.groups.filter(g => g.kind !== 'plate').sort((a, b) => a.family.localeCompare(b.family) || a.label.localeCompare(b.label, 'it', { numeric: true }))
-      .map(g => ({ Profilo: g.label, Famiglia: g.family, Categoria: CATLABEL[g.cat], Materiale: g.material, 'N.': g.n, 'kg/m': r2(g.kgm), 'Origine kg/m': g.kgmSrc, 'Lunghezza (m)': r2(g.L), 'Peso (kg)': r1(g.w) }));
-    const pl = R.groups.filter(g => g.kind === 'plate').sort((a, b) => (a.th ?? 1e9) - (b.th ?? 1e9)).map(g => ({ Spessore: g.label, 'Spessore (mm)': g.th, Materiale: g.material, 'N.': g.n, 'Peso (kg)': r1(g.w) }));
-    const fam = R.families.map(f => ({ Famiglia: f.family, Tipo: f.kind === 'weld' ? 'saldato' : 'laminato', Profili: f.p, Elementi: f.n, 'Lunghezza (m)': r2(f.L), 'Peso (kg)': r1(f.w) }));
+      .map(g => { const o = S2({ Profilo: g.label, Famiglia: g.family, Categoria: CATLABEL[g.cat], Materiale: g.material, 'N.': g.n, 'kg/m': r2(g.kgm), 'Origine kg/m': g.kgmSrc, 'Lunghezza (m)': r2(g.L), 'Peso (kg)': r1(g.w) }, g.s || null);
+        if (on) { o['m²/t'] = g.s && g.w ? r1(g.s / (g.w / 1000)) : null; o['Elementi senza superficie'] = g.sMiss || null; } return o; });
+    const pl = R.groups.filter(g => g.kind === 'plate').sort((a, b) => (a.th ?? 1e9) - (b.th ?? 1e9)).map(g => S2({ Spessore: g.label, 'Spessore (mm)': g.th, Materiale: g.material, 'N.': g.n, 'Peso (kg)': r1(g.w) }, g.s));
+    const fam = R.families.map(f => S2({ Famiglia: f.family, Tipo: f.kind === 'weld' ? 'saldato' : 'laminato', Profili: f.p, Elementi: f.n, 'Lunghezza (m)': r2(f.L), 'Peso (kg)': r1(f.w) }, f.s));
     const bolts = R.bolts.map(b => ({ Tipo: b.label, Pezzi: b.n, 'Peso (kg)': b.wn ? r1(b.w) : null }));
-    const els = R.rows.map(r => ({ GUID: r.guid, 'Tipo IFC': 'Ifc' + r.ifcType.charAt(0) + r.ifcType.slice(1).toLowerCase(), Nome: r.name, Marca: r.tag, Assieme: r.assembly, Profilo: r.profile, Categoria: CATLABEL[r.cat], Materiale: r.material, 'Lunghezza (m)': r2(r.lengthM), 'Spessore (mm)': r.kind === 'plate' ? r.thicknessMm : null, 'Peso (kg)': r2(r.w), 'Origine peso': r.wsrc || 'mancante', Gruppo: GLABEL[grpOf(r)] }));
+    const els = R.rows.map(r => ({ GUID: r.guid, 'Tipo IFC': 'Ifc' + r.ifcType.charAt(0) + r.ifcType.slice(1).toLowerCase(), Nome: r.name, Marca: r.tag, Assieme: r.assembly, Profilo: r.profile, Categoria: CATLABEL[r.cat], Materiale: r.material, 'Lunghezza (m)': r2(r.lengthM), 'Spessore (mm)': r.kind === 'plate' ? r.thicknessMm : null, 'Peso (kg)': r2(r.w), 'Origine peso': r.wsrc || 'mancante', ...(on ? { 'Superficie (m²)': r.s == null ? null : r2(r.s), 'Origine superficie': r.ssrc || 'mancante' } : {}), Gruppo: GLABEL[grpOf(r)] }));
     return { Riepilogo: cat, 'Assemblati e sciolti': lav, Profili: prof, Piatti: pl, Famiglie: fam, Bulloneria: bolts, Elementi: els };
   }
   $('#xlsBtn').addEventListener('click', () => {
@@ -669,12 +696,14 @@
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...MUT); doc.text('Peso totale carpenteria', M, M + 24);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(30); doc.setTextColor(...INK); doc.text(`${f0(R.total)} kg`, M, M + 36);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.text(T(`${f2(R.total / 1000)} t, ${f0(R.rows.length)} elementi${R.boltsN ? `, bulloneria esclusa: ${f0(R.boltsN)} pz` : ''}`), M, M + 44);
-    tbl({ startY: M + 52, tableWidth: 150, head: [['Categoria', 'Elementi', 'Lungh. (m)', 'Peso (kg)', '%']],
-      body: CATORDER.filter(k => R.cats[k].n).map(k => [CATLABEL[k], f0(R.cats[k].n), k === 'plate' ? '–' : f1(R.cats[k].L), f0(R.cats[k].w), f1(R.cats[k].w / R.total * 100)]),
-      foot: [['Totale', f0(R.rows.length), '', f0(R.total), '100,0']], columnStyles: right([1, 2, 3, 4]) });
+    const on = SON(), sc = v => on ? [fS(v)] : [];
+    if (on) { doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...MUT); doc.text(T(`Superficie da verniciare / zincare: ${fS(R.totalS)} m2 (${fS(R.total ? R.totalS / (R.total / 1000) : null)} m2/t)`), M, M + 50); }
+    tbl({ startY: M + (on ? 55 : 52), tableWidth: 150, head: [['Categoria', 'Elementi', 'Lungh. (m)', 'Peso (kg)', '%', ...(on ? ['m2'] : [])]],
+      body: CATORDER.filter(k => R.cats[k].n).map(k => [CATLABEL[k], f0(R.cats[k].n), k === 'plate' ? '–' : f1(R.cats[k].L), f0(R.cats[k].w), f1(R.cats[k].w / R.total * 100), ...sc(R.cats[k].s)]),
+      foot: [['Totale', f0(R.rows.length), '', f0(R.total), '100,0', ...sc(R.totalS)]], columnStyles: right([1, 2, 3, 4, 5]) });
     const Tt = W.T, tot = totW(Tt) || 1;
-    tbl({ startY: doc.lastAutoTable.finalY + 6, tableWidth: 150, head: [['Gruppo', 'Profili (kg)', 'Piastre (kg)', 'Totale (kg)', '%']],
-      body: GK.filter(g => Tt[g].n).map(g => [GLABEL[g], f0(Tt[g].prof), f0(Tt[g].pl), f0(Tt[g].w), f1(Tt[g].w / tot * 100)]), columnStyles: right([1, 2, 3, 4]) });
+    tbl({ startY: doc.lastAutoTable.finalY + 6, tableWidth: 150, head: [['Gruppo', 'Profili (kg)', 'Piastre (kg)', 'Totale (kg)', '%', ...(on ? ['m2'] : [])]],
+      body: GK.filter(g => Tt[g].n).map(g => [GLABEL[g], f0(Tt[g].prof), f0(Tt[g].pl), f0(Tt[g].w), f1(Tt[g].w / tot * 100), ...sc(Tt[g].s)]), columnStyles: right([1, 2, 3, 4, 5]) });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...INK);
     doc.text('Peso per categoria', 172, M + 24); add('xCat', 170, M + 28, 115, 61);
     doc.text('Peso per famiglia di profilo', 172, M + 100); add('xFam', 170, M + 104, 115, 78);
@@ -717,16 +746,17 @@
     // 5. distinta per profilo
     doc.addPage(); head('Distinta per profilo', sub);
     const prof = R.groups.filter(g => g.kind !== 'plate').sort((a, b) => a.family.localeCompare(b.family) || a.label.localeCompare(b.label, 'it', { numeric: true }));
-    tbl({ startY: M + 18, head: [['Profilo', 'Famiglia', 'Categoria', 'Materiale', 'N.', 'kg/m', 'Lunghezza (m)', 'Peso (kg)']],
-      body: prof.map(g => [g.label, g.family, CATLABEL[g.cat], g.material || '–', f0(g.n), g.kgm ? f1(g.kgm) : '–', f2(g.L), f0(g.w)]),
-      foot: [['Totale', '', '', '', f0(sum(prof, g => g.n)), '', f2(sum(prof, g => g.L)), f0(sum(prof, g => g.w))]], columnStyles: right([4, 5, 6, 7]) });
+    tbl({ startY: M + 18, head: [['Profilo', 'Famiglia', 'Categoria', 'Materiale', 'N.', 'kg/m', 'Lunghezza (m)', 'Peso (kg)', ...(on ? ['m2', 'm2/t'] : [])]],
+      body: prof.map(g => [g.label, g.family, CATLABEL[g.cat], g.material || '–', f0(g.n), g.kgm ? f1(g.kgm) : '–', f2(g.L), f0(g.w), ...(on ? [g.s ? fS(g.s) + (g.sMiss ? '*' : '') : '–', g.s && g.w ? fS(g.s / (g.w / 1000)) : '–'] : [])]),
+      foot: [['Totale', '', '', '', f0(sum(prof, g => g.n)), '', f2(sum(prof, g => g.L)), f0(sum(prof, g => g.w)), ...(on ? [fS(sum(prof, g => g.s)), ''] : [])]], columnStyles: right([4, 5, 6, 7, 8, 9]) });
     const pl = R.groups.filter(g => g.kind === 'plate').sort((a, b) => (a.th ?? 1e9) - (b.th ?? 1e9));
     if (pl.length) { doc.addPage(); head('Piatti e lamiere per spessore', sub);
-      tbl({ startY: M + 18, tableWidth: 160, head: [['Spessore', 'Materiale', 'N.', 'Peso (kg)']], body: pl.map(g => [g.label, g.material || '–', f0(g.n), f0(g.w)]),
-        foot: [['Totale', '', f0(sum(pl, g => g.n)), f0(sum(pl, g => g.w))]], columnStyles: right([2, 3]) }); }
+      tbl({ startY: M + 18, tableWidth: 160, head: [['Spessore', 'Materiale', 'N.', 'Peso (kg)', ...(on ? ['m2 da verniciare'] : [])]], body: pl.map(g => [g.label, g.material || '–', f0(g.n), f0(g.w), ...sc(g.s)]),
+        foot: [['Totale', '', f0(sum(pl, g => g.n)), f0(sum(pl, g => g.w)), ...sc(sum(pl, g => g.s))]], columnStyles: right([2, 3, 4]) }); }
     if (R.bolts.length) { const y0 = pl.length ? doc.lastAutoTable.finalY + 10 : (doc.addPage(), M + 12);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...INK); doc.text('Bulloneria (esclusa dal totale)', M, y0);
       tbl({ startY: y0 + 3, tableWidth: 160, head: [['Tipo', 'Pezzi', 'Peso (kg)']], body: R.bolts.map(b => [b.label, f0(b.n), b.wn ? f1(b.w) : '–']), columnStyles: right([1, 2]) }); }
+    if (on) { doc.setFontSize(8); doc.setTextColor(...MUT); doc.text(T(`Superficie: valore del modello dove c'è, altrimenti perimetro esterno della sezione x lunghezza + testate; piatti: 2 x volume / spessore.${SURF.miss ? ` ${f0(SURF.miss)} elementi senza dati sono esclusi (*).` : ''}`), M, H - 12); }
     const np = doc.getNumberOfPages();
     for (let i = 1; i <= np; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(...MUT); doc.text(T(`${DATA.modelNames.join(', ')}  |  pagina ${i} di ${np}`), Wd - M, H - 6, { align: 'right' }); }
     save(`Report acciaio - ${base()}.pdf`, doc.output('blob'));

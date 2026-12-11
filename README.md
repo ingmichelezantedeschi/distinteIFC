@@ -74,6 +74,17 @@ In alto c’è il **Filtro materiale**. L’estensione prende le iniziali del ma
 - Le sigle di una o due lettere prendono anche la parola dopo: `ME_STEEL` e `ME_CONCRETE` sono due pulsanti diversi.
 - **Seleziona nel modello**: un pulsante per materiale seleziona nel visualizzatore tutti i suoi elementi; un altro pulsante li aggiunge, un secondo clic sullo stesso li toglie. Con «solo da assegnare» prende solo quelli non ancora assegnati. Poi premi A, S o D.
 
+### Superficie da verniciare / zincare
+
+Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta non si vede nulla.
+
+Per ogni elemento la superficie viene presa, in quest’ordine:
+1. dal modello, se c’è una proprietà come *OuterSurfaceArea*, *Surface area* o *Superficie*;
+2. dal perimetro esterno della sezione × lunghezza + le due testate (IPE, HE, UPN dal catalogo; tubi, tondi, angolari, piatti e PRS dalle dimensioni nel nome);
+3. per i piatti, 2 × volume / spessore (le due facce).
+
+Gli elementi senza dati sono segnalati con un asterisco e contati nel controllo dati.
+
 ### Tasti rapidi e selezione multipla
 
 - Clicca un oggetto nel modello e premi **A** (Assemblati), **S** (Sciolti) o **D** (Scale/altro). **Esc** deseleziona, **Ctrl+Z** annulla.

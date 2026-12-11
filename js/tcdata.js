@@ -19,6 +19,7 @@ const TCData = (() => {
     tag: ['part mark', 'partmark', 'part pos', 'piece mark', 'tag', 'position', 'marca', 'repère', 'repere'],
     asm: ['assembly mark', 'assemblymark', 'assembly pos', 'assembly/cast unit mark', 'cast unit mark', 'marca assieme', 'repère assemblage'],
     thick: ['thickness', 'spessore', 'épaisseur', 'epaisseur', 'plate thickness'],
+    surf: ['outersurfacearea', 'outer surface area', 'painting area', 'paint area', 'surface area', 'area superficie', 'superficie esterna', 'superficie verniciatura', 'area verniciatura', 'superficie', 'grosssurfacearea', 'gross surface area', 'netsurfacearea', 'net surface area', 'surface', 'surface de peinture'],
     count: ['number of bolts', 'bolt count', 'numero bulloni', 'nombre', 'quantity', 'count'],
   };
   const tick = () => new Promise(r => setTimeout(r, 0));
@@ -91,7 +92,8 @@ const TCData = (() => {
     for (const [c, s] of cands) if (/\d/.test(c) && String(c).trim().length <= 60) { pname = String(c); psrc = s; break; }
     rec.profile = pname ? IFC.normName(pname) : ''; rec.profileSrc = psrc;
     const pd = profileDims(props);
-    rec.areaM2 = pd ? pd.areaM2 : null; rec.profType = pd ? pd.type : ''; rec.profCls = pd ? pd.cls : '';
+    rec.areaM2 = pd ? pd.areaM2 : null; rec.profType = pd ? pd.type : ''; rec.profCls = pd ? pd.cls : ''; rec.profDims = pd ? pd.dims : null;
+    const sp = pick(props, KEYS.surf, isNum); rec.surfDecl = sp ? (sp.t === PT.AREA || numOf(sp) < 1e4 ? numOf(sp) : numOf(sp) / 1e6) : null;
     const mp = pick(props, KEYS.material, isTxt); rec.material = mp ? String(mp.v).trim() : '';
     const lp = pick(props, KEYS.length, isNum); rec.lengthProp = lp ? lengthM(lp) : null; rec.lengthGeo = null;
     const wp = pick(props, KEYS.weight, isNum); rec.weightDecl = wp ? numOf(wp) : null; rec.weightKey = wp ? wp.ps + '.' + wp.name : '';
