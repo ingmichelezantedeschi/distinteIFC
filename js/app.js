@@ -159,9 +159,9 @@
     ACC.clear(); if (MULTI) SEL.forEach(x => ACC.set(x.id, x));
     renderSel(); renderMat();
     $('#matSelMsg').textContent = `${on ? 'Aggiunti' : 'Tolti'} ${f0(rows.length)} elementi ${p}. Selezionati in tutto: ${f0(SEL.length)}. Ora puoi premere A, S o D.`;
-    ownSelUntil = Date.now() + 4000;
+    markOwn(SEL, 4000);
     try { await API.viewer.setSelection(TCData.selector(rows), on ? 'add' : 'remove'); } catch (err) { console.warn(err); }
-    ownSelUntil = Date.now() + 1500;
+    markOwn(SEL, 1500);
     grabKeys();
   });
   let matT = null;
@@ -190,6 +190,9 @@
     R = IFC.compute(DATA, S);
     surfAgg();
     INDEX = new Map(R.rows.map(r => [r.id, r]));
+    // la selezione punta ai dati nuovi: pesi e superfici aggiornati, esclusi dal filtro tolti
+    SEL = SEL.map(r => INDEX.get(r.id)).filter(Boolean);
+    for (const [id] of [...ACC]) { const r = INDEX.get(id); if (r) ACC.set(id, r); else ACC.delete(id); }
     computeWork();
     renderAll();
   }
@@ -320,20 +323,24 @@
 
   /* ------------------------------------------------------------ selezione */
   /* selezione multipla: ogni clic nel modello aggiunge (o toglie) l'oggetto */
-  let MULTI = false, ownSelUntil = 0;
+  let MULTI = false, ownSelUntil = 0, OWNIDS = new Set();
   const ACC = new Map();
+  /* ricorda la selezione appena impostata dal pannello: un clic su un altro oggetto non va scambiato per l'eco di questa */
+  const markOwn = (rows, ms = 900) => { ownSelUntil = Date.now() + ms; OWNIDS = new Set(rows.map(r => r.id)); };
   async function setSel(rows, mode = 'set') {
-    ownSelUntil = Date.now() + 900;
+    markOwn(mode === 'set' ? rows : SEL);
     try { await API.viewer.setSelection(TCData.selector(rows), mode); } catch (e) { console.warn(e); }
   }
   async function onSelection(sel, self) {
     const seq = ++selSeq;
     if (!INDEX.size) return;
-    const own = self || Date.now() < ownSelUntil;
-    if (!own && MATSEL.size && !MULTI) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
-    if (own && MATSEL.size) return; // la selezione per materiale la tengo io: evito di rileggere migliaia di oggetti
+    const recent = self || Date.now() < ownSelUntil;
+    if (!recent && MATSEL.size && !MULTI) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
+    if (recent && MATSEL.size) return; // la selezione per materiale la tengo io: evito di rileggere migliaia di oggetti
     const recs = await TCData.expandSelection(API, sel || [], INDEX);
     if (seq !== selSeq) return;
+    // un solo oggetto che il pannello non ha selezionato = clic dell'utente, anche se arriva subito dopo
+    const own = self || (recent && !(recs.length === 1 && !OWNIDS.has(recs[0].id)));
     if (MULTI && !own) {
       if (recs.length) {
         if (recs.length === 1 && ACC.has(recs[0].id)) ACC.delete(recs[0].id); else recs.forEach(r => ACC.set(r.id, r));
@@ -423,7 +430,7 @@
     if (MATSEL.size) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
     if (hide) {
       const sel = TCData.selector(rows);
-      ownSelUntil = Date.now() + 900;
+      markOwn([]);
       try { await API.viewer.setObjectState(sel, { visible: false }); await API.viewer.setSelection(sel, 'remove'); } catch (e) { console.warn(e); }
       SEL = []; renderSel();
       $('#selMsg').textContent += ' Nascosti nel modello: «Mostra tutto» li fa ricomparire, «Annulla» li riporta com’erano.';
@@ -438,7 +445,7 @@
     try {
       if (u.hide) await API.viewer.setObjectState(sel, { visible: true });
       if (colorOn) await colorGroups(rows); else await API.viewer.setObjectState(sel, { color: 'reset' });
-      ownSelUntil = Date.now() + 900;
+      markOwn(rows);
       await API.viewer.setSelection(sel, 'set');
       SEL = rows.slice(); ACC.clear(); if (MULTI) rows.forEach(r => ACC.set(r.id, r)); renderSel();
     } catch (e) { console.warn(e); }

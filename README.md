@@ -14,24 +14,19 @@ Il programma non modifica il modello.
 
 ---
 
-## 1. Pubblicare su GitHub (una volta sola)
+## 1. Pubblicazione su GitHub
 
-1. Su GitHub crea un nuovo repository **pubblico**, per esempio `distinta-acciaio`. GitHub Pages gratuito funziona solo con i repository pubblici.
-2. Carica tutti i file di questa cartella, comprese le cartelle `js`, `vendor`, `demo` e `.github`.
-   - Il modo più semplice è **Add file → Upload files**, trascinando dentro il *contenuto* della cartella.
-   - La cartella `.github` è nascosta: su Windows attiva «Elementi nascosti» in Esplora file, su Mac premi `Cmd+Maiusc+.`.
-3. Vai in **Settings → Pages** e alla voce **Source** scegli **GitHub Actions**.
-4. Vai nella scheda **Actions**: dopo un minuto circa il processo «Pubblica su GitHub Pages» diventa verde. Il manifest viene scritto automaticamente con l’indirizzo giusto.
+L’estensione è nel repository pubblico `distinteIFC`, pubblicato con GitHub Pages dal ramo `main`, cartella `/root` (**Settings → Pages → Deploy from a branch**).
 
-L’indirizzo del manifest sarà:
+L’indirizzo del manifest è:
 
 ```
-https://TUO-UTENTE.github.io/distinta-acciaio/manifest.json
+https://ingmichelezantedeschi.github.io/distinteIFC/manifest.json
 ```
 
-> **Se la cartella `.github` non viene caricata**: in Settings → Pages scegli **Deploy from a branch** (ramo `main`, cartella `/root`). Poi apri `manifest.json` su GitHub, premi la matita e sostituisci `TUO-UTENTE` e `NOME-REPOSITORY` con i tuoi valori in tutte e tre le righe.
+**Aggiornare**: su GitHub **Add file → Upload files**, trascina il *contenuto* della cartella dell’aggiornamento (non la cartella), conferma con **Commit changes**. Dopo un minuto circa la nuova versione arriva in tutti i progetti: in Trimble Connect premi **Ctrl+F5** e controlla il numero di versione accanto al titolo. Gli aggiornamenti non contengono `manifest.json`, che resta quello già pubblicato.
 
-Per provarla senza Trimble Connect apri `https://TUO-UTENTE.github.io/distinta-acciaio/demo/`. È un simulatore del visualizzatore con un modello di esempio, e puoi caricare anche un tuo file IFC.
+Per provarla senza Trimble Connect apri `https://ingmichelezantedeschi.github.io/distinteIFC/demo/`. È un simulatore del visualizzatore con un modello di esempio, e puoi caricare anche un tuo file IFC.
 
 ## 2. Aggiungerla al progetto Trimble Connect
 
@@ -76,11 +71,11 @@ In alto c’è il **Filtro materiale**. L’estensione prende le iniziali del ma
 
 ### Somma della selezione
 
-Quando selezioni degli elementi nel modello (con un clic, con la selezione multipla, a riquadro o con i pulsanti per materiale), in cima al pannello compare il riquadro **Selezione**: numero di elementi, peso totale, superficie da verniciare e m²/t. Il **dettaglio per profilo** apre la somma profilo per profilo. Il riquadro resta in vista in tutte le schede.
+Quando selezioni degli elementi nel modello (con un clic, con la selezione multipla, a riquadro o con i pulsanti per materiale), in cima al pannello compare il riquadro **Selezione**: numero di elementi, peso totale, superficie da verniciare e m²/t. Il **dettaglio per profilo** apre la somma profilo per profilo. Il riquadro resta in vista in tutte le schede e si aggiorna anche quando cambi filtro materiale, densità o criteri: gli elementi esclusi dal filtro escono dalla selezione.
 
 ### Superficie da verniciare / zincare
 
-Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta non si vede nulla.
+Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta compaiono solo nel riquadro **Selezione**.
 
 Per ogni elemento la superficie viene presa, in quest’ordine:
 1. dal modello, se c’è una proprietà come *OuterSurfaceArea*, *Surface area* o *Superficie*;
