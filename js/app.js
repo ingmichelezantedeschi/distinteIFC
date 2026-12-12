@@ -350,7 +350,7 @@
     const seq = ++selSeq;
     if (!INDEX.size) return;
     const recent = self || Date.now() < ownSelUntil;
-    if (!recent && MATSEL.size && !MULTI) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
+    if (!recent && MATSEL.size && !MULTI) { MATSEL.clear(); $('#matSelMsg').textContent = ''; try { renderMat(); } catch (e) {} }
     if (recent && MATSEL.size) return; // la selezione per materiale la tengo io: evito di rileggere migliaia di oggetti
     const recs = await TCData.expandSelection(API, sel || [], INDEX);
     if (seq !== selSeq) return;
@@ -373,7 +373,7 @@
     $('#selMsg').textContent = MULTI ? 'Selezione multipla attiva: ogni clic nel modello aggiunge l’oggetto, un secondo clic sullo stesso lo toglie. «Deseleziona» o Esc per ricominciare.' : 'Selezione multipla disattivata.';
   });
   async function clearSel() {
-    const rows = SEL.slice(); ACC.clear(); SEL = []; MATSEL.clear(); try { renderMat(); } catch (e) {} renderSel();
+    const rows = SEL.slice(); ACC.clear(); SEL = []; MATSEL.clear(); $('#matSelMsg').textContent = ''; try { renderMat(); } catch (e) {} renderSel();
     if (rows.length) await setSel(rows, 'remove');
   }
   $('#clrSel').addEventListener('click', clearSel);
@@ -421,19 +421,21 @@
   /* somma di peso e superficie della selezione, sempre in vista */
   let selSumOpen = false;
   function renderSelSum() {
-    const box = $('#selSum'), n = SEL.length;
-    box.classList.toggle('hidden', !n);
-    if (!n) return;
+    const box = $('#selSum'), n = SEL.length, on = SON();
+    box.classList.toggle('none', !n);
+    if (!n) { box.innerHTML = '<span class="k">Selezione: nessun elemento di carpenteria selezionato nel modello</span>'; return; }
     const w = sum(SEL, r => r.w), s = sum(SEL, r => r.s), noS = SEL.filter(r => r.s == null).length, noW = SEL.filter(r => r.w == null).length;
     const by = new Map();
     for (const r of SEL) { const l = r.group ? r.group.label : (r.profile || 'n.d.'); let o = by.get(l); if (!o) by.set(l, o = { l, n: 0, w: 0, s: 0 }); o.n++; o.w += r.w || 0; o.s += r.s || 0; }
     const list = [...by.values()].sort((a, b) => b.w - a.w);
-    box.innerHTML = `<div class="row"><span><strong>Selezione</strong> <span class="hint">${f0(n)} element${n === 1 ? 'o' : 'i'}</span></span>
-      <span class="big num">${f0(w)} kg · ${fS(s)} m²</span></div>
-      <div class="hint num">${f2(w / 1000)} t${w ? ` · ${fS(s / (w / 1000))} m²/t` : ''}${noS ? ` · ${f0(noS)} senza superficie` : ''}${noW ? ` · ${f0(noW)} senza peso` : ''}</div>
+    const pct = R && R.total ? ` · ${f1(w / R.total * 100)} % del totale` : '';
+    box.innerHTML = `<div class="row"><span class="k"><strong>Selezione</strong> · ${f0(n)} element${n === 1 ? 'o' : 'i'}</span>
+      <span class="big num">${f0(w)} <small class="hint">kg</small></span></div>
+      <div class="row hint num"><span>${f2(w / 1000)} t${pct}${noW ? ` · ${f0(noW)} senza peso` : ''}</span>
+      ${on ? `<span><strong style="color:var(--ink)">${fS(s)} m²</strong>${w ? ` · ${fS(s / (w / 1000))} m²/t` : ''}${noS ? ` · ${f0(noS)} senza superficie` : ''}</span>` : ''}</div>
       ${list.length > 1 || n > 1 ? `<details ${selSumOpen ? 'open' : ''}><summary>Dettaglio per profilo (${f0(list.length)})</summary>${table([
-        { h: 'Profilo', f: o => esc(o.l) }, { h: 'N.', r: 1, f: o => f0(o.n) }, { h: 'kg', r: 1, f: o => f0(o.w) }, { h: 'm²', r: 1, f: o => fS(o.s) }
-      ], list.slice(0, 40), ['Totale', f0(n), f0(w), fS(s)])}${list.length > 40 ? `<div class="hint">… e altri ${f0(list.length - 40)} profili</div>` : ''}</details>` : ''}`;
+        { h: 'Profilo', f: o => esc(o.l) }, { h: 'N.', r: 1, f: o => f0(o.n) }, { h: 'kg', r: 1, f: o => f0(o.w) }, ...(on ? [{ h: 'm²', r: 1, f: o => fS(o.s) }] : [])
+      ], list.slice(0, 40), ['Totale', f0(n), f0(w), ...(on ? [fS(s)] : [])])}${list.length > 40 ? `<div class="hint">… e altri ${f0(list.length - 40)} profili</div>` : ''}</details>` : ''}`;
     const d = box.querySelector('details'); if (d) d.addEventListener('toggle', () => { selSumOpen = d.open; });
   }
   function renderSel() {

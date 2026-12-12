@@ -72,11 +72,11 @@ In alto c’è il **Filtro materiale**. L’estensione prende le iniziali del ma
 
 ### Somma della selezione
 
-Quando selezioni degli elementi nel modello (con un clic, con la selezione multipla, a riquadro o con i pulsanti per materiale), in cima al pannello compare il riquadro **Selezione**: numero di elementi, peso totale, superficie da verniciare e m²/t. Il **dettaglio per profilo** apre la somma profilo per profilo. Il riquadro resta in vista in tutte le schede e si aggiorna anche quando cambi filtro materiale, densità o criteri: gli elementi esclusi dal filtro escono dalla selezione.
+Sotto il **Peso totale carpenteria** c’è la riga **Selezione**. Quando selezioni degli elementi nel modello (con un clic, con la selezione multipla, a riquadro o con i pulsanti per materiale), mostra numero di elementi, peso, tonnellate e percentuale sul totale. Con la spunta della superficie mostra anche m² e m²/t. Il **dettaglio per profilo** apre la somma profilo per profilo. La riga si aggiorna anche quando cambi filtro materiale, densità o criteri: gli elementi esclusi dal filtro escono dalla selezione. Gli oggetti fuori distinta (solette, calcestruzzo) non vengono contati.
 
 ### Superficie da verniciare / zincare
 
-Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta compaiono solo nel riquadro **Selezione**.
+Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta non si vede nulla, nemmeno nella riga **Selezione**.
 
 Per ogni elemento la superficie viene presa, in quest’ordine:
 1. dal modello, se c’è una proprietà come *OuterSurfaceArea*, *Surface area* o *Superficie*;
