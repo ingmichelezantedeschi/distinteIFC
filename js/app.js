@@ -147,18 +147,33 @@
   });
   /* selezione per materiale: ogni pulsante aggiunge (o toglie) i suoi elementi alla selezione */
   const MATSEL = new Set();
+  /* oggetti oggi visibili nel visualizzatore (id "modello:runtimeId"); null se Trimble non lo dice */
+  async function visibleIds() {
+    try {
+      const res = await API.viewer.getObjects(undefined, { visible: true });
+      if (!Array.isArray(res)) return null;
+      const s = new Set(); for (const m of res) for (const o of m.objects || []) s.add(m.modelId + ':' + o.id);
+      return s;
+    } catch (e) { console.warn('Visibilità non disponibile', e); return null; }
+  }
   $('#matSel').addEventListener('click', async e => {
     const b = e.target.closest('[data-ms]'); if (!b || !API) return;
-    const p = b.dataset.ms, only = $('#matOnlyU').checked;
-    const rows = R.rows.filter(x => matPre(x.material) === p && (!only || grpOf(x) === 'U'));
-    if (!rows.length) { $('#matSelMsg').textContent = `Nessun elemento ${p}${only ? ' da assegnare' : ''}.`; return; }
+    const p = b.dataset.ms, only = $('#matOnlyU').checked, onlyV = $('#matOnlyV').checked;
     const on = !MATSEL.has(p);
+    let rows = R.rows.filter(x => matPre(x.material) === p && (!only || grpOf(x) === 'U')), hid = 0, visNote = '';
+    if (on && onlyV && rows.length) {
+      $('#matSelMsg').textContent = 'Controllo degli oggetti visibili…';
+      const vis = await visibleIds();
+      if (vis) { const n0 = rows.length; rows = rows.filter(x => vis.has(x.id)); hid = n0 - rows.length; }
+      else visNote = ' Non è stato possibile sapere quali oggetti sono nascosti: presi tutti.';
+    }
+    if (!rows.length) { $('#matSelMsg').textContent = `Nessun elemento ${p}${only ? ' da assegnare' : ''}${hid ? ' visibile nel modello' : ''}.`; return; }
     on ? MATSEL.add(p) : MATSEL.delete(p);
     const ids = new Set(rows.map(x => x.id));
     SEL = on ? [...SEL.filter(x => !ids.has(x.id)), ...rows] : SEL.filter(x => !ids.has(x.id));
     ACC.clear(); if (MULTI) SEL.forEach(x => ACC.set(x.id, x));
     renderSel(); renderMat();
-    $('#matSelMsg').textContent = `${on ? 'Aggiunti' : 'Tolti'} ${f0(rows.length)} elementi ${p}. Selezionati in tutto: ${f0(SEL.length)}. Ora puoi premere A, S o D.`;
+    $('#matSelMsg').textContent = `${on ? 'Aggiunti' : 'Tolti'} ${f0(rows.length)} elementi ${p}${hid ? ` (${f0(hid)} nascosti nel modello non presi)` : ''}. Selezionati in tutto: ${f0(SEL.length)}. Ora puoi premere A, S o D.${visNote}`;
     markOwn(SEL, 4000);
     try { await API.viewer.setSelection(TCData.selector(rows), on ? 'add' : 'remove'); } catch (err) { console.warn(err); }
     markOwn(SEL, 1500);
@@ -530,12 +545,16 @@
   $('#toU').addEventListener('click', () => assign('U'));
   $('#addSame').addEventListener('click', async () => {
     const add = []; for (const r of SEL) if (r.group) add.push(...r.group.rows);
-    await API.viewer.setSelection(TCData.selector([...new Map(add.map(r => [r.id, r])).values()]), 'add');
+    const vis = await visibleIds();
+    const uniq = [...new Map(add.filter(r => !vis || vis.has(r.id)).map(r => [r.id, r])).values()];
+    await API.viewer.setSelection(TCData.selector(uniq), 'add');
+    $('#selMsg').textContent = `Aggiunti gli elementi con lo stesso profilo${vis ? ' visibili nel modello' : ''}.`;
   });
   $('#addTouch').addEventListener('click', async () => {
     const tol = (S.touchTol || 0) / 1000, sel = new Set(SEL.map(r => r.id)), add = [];
     const hit = (a, b) => a[0] <= b[3] + tol && a[3] >= b[0] - tol && a[1] <= b[4] + tol && a[4] >= b[1] - tol && a[2] <= b[5] + tol && a[5] >= b[2] - tol;
-    const plates = R.rows.filter(r => r.kind === 'plate' && r.bbox && !sel.has(r.id));
+    const vis = await visibleIds();
+    const plates = R.rows.filter(r => r.kind === 'plate' && r.bbox && !sel.has(r.id) && (!vis || vis.has(r.id)));
     for (const s of SEL) { if (!s.bbox) continue; for (const p of plates) if (hit(s.bbox, p.bbox)) add.push(p); }
     const uniq = [...new Map(add.map(r => [r.id, r])).values()];
     if (!uniq.length) { $('#selMsg').textContent = 'Nessuna piastra a contatto con la selezione.'; return; }

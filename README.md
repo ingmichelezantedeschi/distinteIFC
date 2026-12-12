@@ -67,7 +67,8 @@ In alto c’è il **Filtro materiale**. L’estensione prende le iniziali del ma
 - Oppure scrivi le iniziali da tenere, per esempio `ACC` oppure `ACC, S355`: vengono inclusi solo i materiali che iniziano così.
 - Il calcestruzzo (CLS, CA, CAP, C25…) parte escluso la prima volta che compare. **Tutti** rimette dentro tutto.
 - Le sigle di una o due lettere prendono anche la parola dopo: `ME_STEEL` e `ME_CONCRETE` sono due pulsanti diversi.
-- **Seleziona nel modello**: un pulsante per materiale seleziona nel visualizzatore tutti i suoi elementi; un altro pulsante li aggiunge, un secondo clic sullo stesso li toglie. Con «solo da assegnare» prende solo quelli non ancora assegnati. Poi premi A, S o D.
+- **Seleziona nel modello**: un pulsante per materiale seleziona nel visualizzatore tutti i suoi elementi; un altro pulsante li aggiunge, un secondo clic sullo stesso li toglie. Con «solo da assegnare» prende solo quelli non ancora assegnati. Con «solo visibili» (attiva di partenza) non prende gli oggetti nascosti nel modello, così «Mostra solo gli oggetti selezionati» di Trimble non li fa ricomparire. Poi premi A, S o D.
+- Anche **stesso profilo** e **piastre a contatto** aggiungono solo oggetti visibili.
 
 ### Somma della selezione
 
