@@ -88,6 +88,7 @@ Gli elementi senza dati sono segnalati con un asterisco e contati nel controllo 
 ### Tasti rapidi e selezione multipla
 
 - Clicca un oggetto nel modello e premi **A** (Assemblati), **S** (Sciolti) o **D** (Scale/altro). **Esc** deseleziona, **Ctrl+Z** annulla.
+- **Canc** (o **Backspace**) nasconde gli oggetti selezionati nel modello, anche quelli che non sono in distinta come solette e calcestruzzo: serve per vedere cosa c’è dietro. **Ctrl+Z** li fa ricomparire uno alla volta, **Visualizza tutto** li mostra tutti.
 - L’indicatore sotto i pulsanti dice se i tasti sono attivi. Se non lo sono, clicca di nuovo un oggetto nel modello. Puoi spegnerli con «Tasti rapidi».
 - **Selezione multipla**: quando è attiva, ogni clic nel modello aggiunge l’oggetto alla selezione e un secondo clic sullo stesso lo toglie. Sostituisce il Ctrl+clic. **Deseleziona** ricomincia da capo.
 - **Selezione a riquadro**: usa la selezione ad area di Trimble Connect (menu della freccia in alto a sinistra). Con «Selezione multipla» attiva, ogni riquadro si aggiunge a quelli precedenti.

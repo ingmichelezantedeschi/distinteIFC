@@ -391,7 +391,7 @@
   function renderKeys() {
     const k = $('#keyState'), on = S.keysOn && document.hasFocus();
     k.classList.toggle('on', on);
-    k.textContent = !S.keysOn ? '' : on ? 'Tasti attivi: A S D · Ctrl+Z · Esc' : 'Tasti in attesa: clicca un oggetto nel modello';
+    k.textContent = !S.keysOn ? '' : on ? 'Tasti attivi: A S D · Canc nasconde · Ctrl+Z · Esc' : 'Tasti in attesa: clicca un oggetto nel modello';
     k.classList.toggle('hidden', !S.keysOn);
   }
   addEventListener('focus', renderKeys); addEventListener('blur', renderKeys);
@@ -402,7 +402,22 @@
     const g = { a: 'A', s: 'S', d: 'O' }[e.key.toLowerCase()];
     if (g) { e.preventDefault(); if (!SEL.length) { $('#selMsg').textContent = 'Seleziona prima un oggetto nel modello.'; return; } assign(g); }
     else if (e.key === 'Escape') { e.preventDefault(); clearSel(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); hideSelected(); }
   });
+  /* Canc / Backspace: nasconde quello che è selezionato nel visualizzatore (anche solette, calcestruzzo e altri oggetti fuori distinta) */
+  async function hideSelected() {
+    let sel = null;
+    try { sel = await API.viewer.getSelection(); } catch (e) { console.warn(e); }
+    const ids = (sel || []).filter(m => m && m.objectRuntimeIds && m.objectRuntimeIds.length);
+    const n = ids.reduce((s, m) => s + m.objectRuntimeIds.length, 0);
+    if (!n) { $('#selMsg').textContent = 'Seleziona prima un oggetto nel modello.'; return; }
+    const selector = { modelObjectIds: ids.map(m => ({ modelId: m.modelId, objectRuntimeIds: m.objectRuntimeIds.slice() })) };
+    UNDO.push({ type: 'hide', selector, n }); if (UNDO.length > 100) UNDO.shift();
+    try { await API.viewer.setObjectState(selector, { visible: false }); markOwn([]); await API.viewer.setSelection(selector, 'remove'); } catch (e) { console.warn(e); }
+    ACC.clear(); SEL = []; if (MATSEL.size) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
+    renderSel(); renderUndo(); grabKeys();
+    $('#selMsg').textContent = n === 1 ? 'Nascosto 1 oggetto. Ctrl+Z lo fa ricomparire, «Visualizza tutto» mostra tutti i nascosti.' : `Nascosti ${f0(n)} oggetti. Ctrl+Z li fa ricomparire, «Visualizza tutto» mostra tutti i nascosti.`;
+  }
   /* somma di peso e superficie della selezione, sempre in vista */
   let selSumOpen = false;
   function renderSelSum() {
@@ -453,6 +468,12 @@
   }
   async function undo() {
     const u = UNDO.pop(); if (!u) return;
+    if (u.type === 'hide') {
+      renderUndo();
+      try { await API.viewer.setObjectState(u.selector, { visible: true }); await API.viewer.setSelection(u.selector, 'set'); } catch (e) { console.warn(e); }
+      $('#selMsg').textContent = u.n === 1 ? 'L’oggetto nascosto è ricomparso ed è di nuovo selezionato.' : `Ricomparsi ${f0(u.n)} oggetti, di nuovo selezionati.`;
+      return;
+    }
     for (const it of u.items) { if (it.prev) ASSIGN[key(it.r)] = it.prev; else delete ASSIGN[key(it.r)]; }
     changed();
     computeWork(); renderWork(); renderUndo();
