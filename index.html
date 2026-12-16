@@ -96,12 +96,9 @@ tbody tr.sel{background:var(--sel)}
 .surf-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .surf-row label{display:inline-flex;gap:5px;align-items:center}
 #totS{font-weight:600}
-.selsum{margin-top:8px;padding:6px 8px;border-radius:4px;background:var(--sel);border-left:3px solid var(--pri)}
-.selsum.none{background:transparent;border-left-color:var(--line);padding:2px 8px}
+.selsum{position:sticky;top:0;z-index:5;background:var(--bg);border:1px solid var(--pri);border-radius:6px;padding:7px 10px;margin:0 0 10px}
 .selsum .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-.selsum .k{font-size:12px;color:var(--muted)}
-.selsum .k strong{color:var(--pri);font-size:13px}
-.selsum .big{font-size:18px;font-weight:700}
+.selsum .big{font-size:16px;font-weight:700}
 .selsum details{margin-top:4px;font-size:12px}
 .selsum summary{cursor:pointer;color:var(--muted)}
 .selsum table{font-size:12px}
@@ -149,7 +146,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 <body>
 <div class="wrap" id="app">
   <header>
-    <div><h1>Distinta acciaio <span class="ver">v17</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
+    <div><h1>Distinta acciaio <span class="ver">v14</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
     <button class="btn sm" id="reloadBtn" disabled title="Rilegge gli oggetti dei modelli caricati">Aggiorna</button>
   </header>
   <div class="progress" id="prog"><i></i></div>
@@ -157,6 +154,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
   <div id="banners"></div>
 
   <div id="main" class="hidden">
+    <div class="selsum hidden" id="selSum" aria-live="polite"></div>
     <div class="matf" id="matBox">
       <div class="matf-h"><strong>Filtro materiale</strong> <span class="hint" id="matInfo"></span></div>
       <div class="matf-row">
@@ -165,8 +163,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
       </div>
       <div class="matf-chips" id="matChips"></div>
       <div class="matf-sel"><span class="hint">Seleziona nel modello:</span> <span id="matSel"></span>
-        <label class="hint"><input type="checkbox" id="matOnlyU" checked> solo da assegnare</label>
-        <label class="hint" title="Non prende gli oggetti nascosti nel modello: così «Mostra solo i selezionati» di Trimble non li fa ricomparire"><input type="checkbox" id="matOnlyV" checked> solo visibili</label></div>
+        <label class="hint"><input type="checkbox" id="matOnlyU" checked> solo da assegnare</label></div>
       <div class="hint" id="matSelMsg" aria-live="polite"></div>
     </div>
     <div class="total">
@@ -174,7 +171,6 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
         <div><div class="k">Peso totale carpenteria</div><div class="v num" id="totKg">–</div></div>
         <div style="text-align:right"><div class="k" id="totN"></div><div class="num" style="font-weight:600" id="totT"></div></div>
       </div>
-      <div class="selsum" id="selSum" aria-live="polite"></div>
       <div class="surf-row"><label class="hint"><input type="checkbox" id="showSurf"> Superficie da verniciare / zincare (m²) in tabelle e report</label><span class="num" id="totS"></span></div>
       <div class="split" id="catBar"></div>
       <div class="leg" id="catLeg"></div>
@@ -213,7 +209,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
         <div class="seg" id="bomSeg"><button data-v="prof" aria-pressed="true">Profili</button><button data-v="plate">Piatti</button><button data-v="fam">Famiglie</button><button data-v="bolt">Bulloneria</button></div>
         <input type="search" id="bomQ" placeholder="Cerca" aria-label="Cerca nella distinta">
       </div>
-      <div class="hint" style="margin-bottom:4px">Clic su una riga per selezionare quegli elementi nel modello.</div>
+      <div class="hint" style="margin-bottom:4px">Clic su una riga per selezionare quegli elementi nel modello. <strong>Ctrl+clic</strong> aggiunge o toglie una riga, <strong>Maiusc+clic</strong> seleziona tutte le righe tra due. <span id="rowSelInfo" class="num" style="color:var(--ink)"></span></div>
       <div class="tscroll" id="bomTable"></div>
     </section>
 
@@ -314,7 +310,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
   </div>
 </div>
 
-<button id="keyTrap" class="keytrap" aria-label="Tasti rapidi: A assemblati, S sciolti, D scale e altro, Canc nasconde"></button>
+<button id="keyTrap" class="keytrap" aria-label="Tasti rapidi: A assemblati, S sciolti, D scale e altro"></button>
 <div id="xcharts" aria-hidden="true">
   <canvas id="xCat" width="620" height="330"></canvas><canvas id="xFam" width="620" height="420"></canvas>
   <canvas id="xTop" width="780" height="520"></canvas><canvas id="xWork" width="620" height="330"></canvas>

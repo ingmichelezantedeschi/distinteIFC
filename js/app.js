@@ -147,36 +147,21 @@
   });
   /* selezione per materiale: ogni pulsante aggiunge (o toglie) i suoi elementi alla selezione */
   const MATSEL = new Set();
-  /* oggetti oggi visibili nel visualizzatore (id "modello:runtimeId"); null se Trimble non lo dice */
-  async function visibleIds() {
-    try {
-      const res = await API.viewer.getObjects(undefined, { visible: true });
-      if (!Array.isArray(res)) return null;
-      const s = new Set(); for (const m of res) for (const o of m.objects || []) s.add(m.modelId + ':' + o.id);
-      return s;
-    } catch (e) { console.warn('Visibilità non disponibile', e); return null; }
-  }
   $('#matSel').addEventListener('click', async e => {
     const b = e.target.closest('[data-ms]'); if (!b || !API) return;
-    const p = b.dataset.ms, only = $('#matOnlyU').checked, onlyV = $('#matOnlyV').checked;
+    const p = b.dataset.ms, only = $('#matOnlyU').checked;
+    const rows = R.rows.filter(x => matPre(x.material) === p && (!only || grpOf(x) === 'U'));
+    if (!rows.length) { $('#matSelMsg').textContent = `Nessun elemento ${p}${only ? ' da assegnare' : ''}.`; return; }
     const on = !MATSEL.has(p);
-    let rows = R.rows.filter(x => matPre(x.material) === p && (!only || grpOf(x) === 'U')), hid = 0, visNote = '';
-    if (on && onlyV && rows.length) {
-      $('#matSelMsg').textContent = 'Controllo degli oggetti visibili…';
-      const vis = await visibleIds();
-      if (vis) { const n0 = rows.length; rows = rows.filter(x => vis.has(x.id)); hid = n0 - rows.length; }
-      else visNote = ' Non è stato possibile sapere quali oggetti sono nascosti: presi tutti.';
-    }
-    if (!rows.length) { $('#matSelMsg').textContent = `Nessun elemento ${p}${only ? ' da assegnare' : ''}${hid ? ' visibile nel modello' : ''}.`; return; }
     on ? MATSEL.add(p) : MATSEL.delete(p);
     const ids = new Set(rows.map(x => x.id));
     SEL = on ? [...SEL.filter(x => !ids.has(x.id)), ...rows] : SEL.filter(x => !ids.has(x.id));
     ACC.clear(); if (MULTI) SEL.forEach(x => ACC.set(x.id, x));
     renderSel(); renderMat();
-    $('#matSelMsg').textContent = `${on ? 'Aggiunti' : 'Tolti'} ${f0(rows.length)} elementi ${p}${hid ? ` (${f0(hid)} nascosti nel modello non presi)` : ''}. Selezionati in tutto: ${f0(SEL.length)}. Ora puoi premere A, S o D.${visNote}`;
-    markOwn(SEL, 4000);
+    $('#matSelMsg').textContent = `${on ? 'Aggiunti' : 'Tolti'} ${f0(rows.length)} elementi ${p}. Selezionati in tutto: ${f0(SEL.length)}. Ora puoi premere A, S o D.`;
+    ownSelUntil = Date.now() + 4000;
     try { await API.viewer.setSelection(TCData.selector(rows), on ? 'add' : 'remove'); } catch (err) { console.warn(err); }
-    markOwn(SEL, 1500);
+    ownSelUntil = Date.now() + 1500;
     grabKeys();
   });
   let matT = null;
@@ -205,9 +190,6 @@
     R = IFC.compute(DATA, S);
     surfAgg();
     INDEX = new Map(R.rows.map(r => [r.id, r]));
-    // la selezione punta ai dati nuovi: pesi e superfici aggiornati, esclusi dal filtro tolti
-    SEL = SEL.map(r => INDEX.get(r.id)).filter(Boolean);
-    for (const [id] of [...ACC]) { const r = INDEX.get(id); if (r) ACC.set(id, r); else ACC.delete(id); }
     computeWork();
     renderAll();
   }
@@ -303,10 +285,22 @@
     }
     if (SON() && (bomView === 'prof') && R.groups.some(g => g.sMiss)) html += '<p class="hint">* superficie parziale: alcuni elementi non hanno dati per calcolarla.</p>';
     $('#bomTable').innerHTML = html;
-    function bindRows(rows) { setTimeout(() => $('#bomTable').querySelectorAll('tr[data-g]').forEach(tr => tr.addEventListener('click', () => {
-      $('#bomTable').querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel');
-      selectInModel(rows[+tr.dataset.g].rows, true);
-    }))); }
+    function bindRows(rows) { setTimeout(() => {
+      const trs = [...$('#bomTable').querySelectorAll('tr[data-g]')];
+      trs.forEach(tr => { if (ROWSEL.has(rowKey(rows[+tr.dataset.g]))) tr.classList.add('sel'); });
+      trs.forEach(tr => tr.addEventListener('click', e => {
+        const i = +tr.dataset.g, k = rowKey(rows[i]);
+        if (e.shiftKey && rowLast != null && rowLast < rows.length) {           // da una riga all'altra
+          const [a, b] = rowLast < i ? [rowLast, i] : [i, rowLast];
+          for (let j = a; j <= b; j++) ROWSEL.set(rowKey(rows[j]), rows[j]);
+        } else if (e.ctrlKey || e.metaKey || MULTI) {                            // aggiungi o togli
+          ROWSEL.has(k) ? ROWSEL.delete(k) : ROWSEL.set(k, rows[i]);
+        } else { ROWSEL.clear(); ROWSEL.set(k, rows[i]); }
+        rowLast = i;
+        trs.forEach(x => x.classList.toggle('sel', ROWSEL.has(rowKey(rows[+x.dataset.g]))));
+        selectRows();
+      }));
+    }); }
   }
   document.querySelectorAll('#bomSeg button').forEach(b => b.addEventListener('click', () => {
     bomView = b.dataset.v; document.querySelectorAll('#bomSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBom();
@@ -338,24 +332,21 @@
 
   /* ------------------------------------------------------------ selezione */
   /* selezione multipla: ogni clic nel modello aggiunge (o toglie) l'oggetto */
-  let MULTI = false, ownSelUntil = 0, OWNIDS = new Set();
+  let MULTI = false, ownSelUntil = 0;
   const ACC = new Map();
-  /* ricorda la selezione appena impostata dal pannello: un clic su un altro oggetto non va scambiato per l'eco di questa */
-  const markOwn = (rows, ms = 900) => { ownSelUntil = Date.now() + ms; OWNIDS = new Set(rows.map(r => r.id)); };
   async function setSel(rows, mode = 'set') {
-    markOwn(mode === 'set' ? rows : SEL);
+    ownSelUntil = Date.now() + 900;
     try { await API.viewer.setSelection(TCData.selector(rows), mode); } catch (e) { console.warn(e); }
   }
   async function onSelection(sel, self) {
     const seq = ++selSeq;
     if (!INDEX.size) return;
-    const recent = self || Date.now() < ownSelUntil;
-    if (!recent && MATSEL.size && !MULTI) { MATSEL.clear(); $('#matSelMsg').textContent = ''; try { renderMat(); } catch (e) {} }
-    if (recent && MATSEL.size) return; // la selezione per materiale la tengo io: evito di rileggere migliaia di oggetti
+    const own = self || Date.now() < ownSelUntil;
+    if (!own && MATSEL.size && !MULTI) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
+    if (!own && ROWSEL.size && !MULTI) clearRowSel();
+    if (own && (MATSEL.size || ROWSEL.size)) return; // la selezione per materiale la tengo io: evito di rileggere migliaia di oggetti
     const recs = await TCData.expandSelection(API, sel || [], INDEX);
     if (seq !== selSeq) return;
-    // un solo oggetto che il pannello non ha selezionato = clic dell'utente, anche se arriva subito dopo
-    const own = self || (recent && !(recs.length === 1 && !OWNIDS.has(recs[0].id)));
     if (MULTI && !own) {
       if (recs.length) {
         if (recs.length === 1 && ACC.has(recs[0].id)) ACC.delete(recs[0].id); else recs.forEach(r => ACC.set(r.id, r));
@@ -373,7 +364,7 @@
     $('#selMsg').textContent = MULTI ? 'Selezione multipla attiva: ogni clic nel modello aggiunge l’oggetto, un secondo clic sullo stesso lo toglie. «Deseleziona» o Esc per ricominciare.' : 'Selezione multipla disattivata.';
   });
   async function clearSel() {
-    const rows = SEL.slice(); ACC.clear(); SEL = []; MATSEL.clear(); $('#matSelMsg').textContent = ''; try { renderMat(); } catch (e) {} renderSel();
+    const rows = SEL.slice(); ACC.clear(); SEL = []; MATSEL.clear(); clearRowSel(); try { renderMat(); } catch (e) {} renderSel();
     if (rows.length) await setSel(rows, 'remove');
   }
   $('#clrSel').addEventListener('click', clearSel);
@@ -391,7 +382,7 @@
   function renderKeys() {
     const k = $('#keyState'), on = S.keysOn && document.hasFocus();
     k.classList.toggle('on', on);
-    k.textContent = !S.keysOn ? '' : on ? 'Tasti attivi: A S D · Canc nasconde · Ctrl+Z · Esc' : 'Tasti in attesa: clicca un oggetto nel modello';
+    k.textContent = !S.keysOn ? '' : on ? 'Tasti attivi: A S D · Ctrl+Z · Esc' : 'Tasti in attesa: clicca un oggetto nel modello';
     k.classList.toggle('hidden', !S.keysOn);
   }
   addEventListener('focus', renderKeys); addEventListener('blur', renderKeys);
@@ -402,40 +393,23 @@
     const g = { a: 'A', s: 'S', d: 'O' }[e.key.toLowerCase()];
     if (g) { e.preventDefault(); if (!SEL.length) { $('#selMsg').textContent = 'Seleziona prima un oggetto nel modello.'; return; } assign(g); }
     else if (e.key === 'Escape') { e.preventDefault(); clearSel(); }
-    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); hideSelected(); }
   });
-  /* Canc / Backspace: nasconde quello che è selezionato nel visualizzatore (anche solette, calcestruzzo e altri oggetti fuori distinta) */
-  async function hideSelected() {
-    let sel = null;
-    try { sel = await API.viewer.getSelection(); } catch (e) { console.warn(e); }
-    const ids = (sel || []).filter(m => m && m.objectRuntimeIds && m.objectRuntimeIds.length);
-    const n = ids.reduce((s, m) => s + m.objectRuntimeIds.length, 0);
-    if (!n) { $('#selMsg').textContent = 'Seleziona prima un oggetto nel modello.'; return; }
-    const selector = { modelObjectIds: ids.map(m => ({ modelId: m.modelId, objectRuntimeIds: m.objectRuntimeIds.slice() })) };
-    UNDO.push({ type: 'hide', selector, n }); if (UNDO.length > 100) UNDO.shift();
-    try { await API.viewer.setObjectState(selector, { visible: false }); markOwn([]); await API.viewer.setSelection(selector, 'remove'); } catch (e) { console.warn(e); }
-    ACC.clear(); SEL = []; if (MATSEL.size) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
-    renderSel(); renderUndo(); grabKeys();
-    $('#selMsg').textContent = n === 1 ? 'Nascosto 1 oggetto. Ctrl+Z lo fa ricomparire, «Visualizza tutto» mostra tutti i nascosti.' : `Nascosti ${f0(n)} oggetti. Ctrl+Z li fa ricomparire, «Visualizza tutto» mostra tutti i nascosti.`;
-  }
   /* somma di peso e superficie della selezione, sempre in vista */
   let selSumOpen = false;
   function renderSelSum() {
-    const box = $('#selSum'), n = SEL.length, on = SON();
-    box.classList.toggle('none', !n);
-    if (!n) { box.innerHTML = '<span class="k">Selezione: nessun elemento di carpenteria selezionato nel modello</span>'; return; }
+    const box = $('#selSum'), n = SEL.length;
+    box.classList.toggle('hidden', !n);
+    if (!n) return;
     const w = sum(SEL, r => r.w), s = sum(SEL, r => r.s), noS = SEL.filter(r => r.s == null).length, noW = SEL.filter(r => r.w == null).length;
     const by = new Map();
     for (const r of SEL) { const l = r.group ? r.group.label : (r.profile || 'n.d.'); let o = by.get(l); if (!o) by.set(l, o = { l, n: 0, w: 0, s: 0 }); o.n++; o.w += r.w || 0; o.s += r.s || 0; }
     const list = [...by.values()].sort((a, b) => b.w - a.w);
-    const pct = R && R.total ? ` · ${f1(w / R.total * 100)} % del totale` : '';
-    box.innerHTML = `<div class="row"><span class="k"><strong>Selezione</strong> · ${f0(n)} element${n === 1 ? 'o' : 'i'}</span>
-      <span class="big num">${f0(w)} <small class="hint">kg</small></span></div>
-      <div class="row hint num"><span>${f2(w / 1000)} t${pct}${noW ? ` · ${f0(noW)} senza peso` : ''}</span>
-      ${on ? `<span><strong style="color:var(--ink)">${fS(s)} m²</strong>${w ? ` · ${fS(s / (w / 1000))} m²/t` : ''}${noS ? ` · ${f0(noS)} senza superficie` : ''}</span>` : ''}</div>
+    box.innerHTML = `<div class="row"><span><strong>Selezione</strong> <span class="hint">${f0(n)} element${n === 1 ? 'o' : 'i'}</span></span>
+      <span class="big num">${f0(w)} kg · ${fS(s)} m²</span></div>
+      <div class="hint num">${f2(w / 1000)} t${w ? ` · ${fS(s / (w / 1000))} m²/t` : ''}${noS ? ` · ${f0(noS)} senza superficie` : ''}${noW ? ` · ${f0(noW)} senza peso` : ''}</div>
       ${list.length > 1 || n > 1 ? `<details ${selSumOpen ? 'open' : ''}><summary>Dettaglio per profilo (${f0(list.length)})</summary>${table([
-        { h: 'Profilo', f: o => esc(o.l) }, { h: 'N.', r: 1, f: o => f0(o.n) }, { h: 'kg', r: 1, f: o => f0(o.w) }, ...(on ? [{ h: 'm²', r: 1, f: o => fS(o.s) }] : [])
-      ], list.slice(0, 40), ['Totale', f0(n), f0(w), ...(on ? [fS(s)] : [])])}${list.length > 40 ? `<div class="hint">… e altri ${f0(list.length - 40)} profili</div>` : ''}</details>` : ''}`;
+        { h: 'Profilo', f: o => esc(o.l) }, { h: 'N.', r: 1, f: o => f0(o.n) }, { h: 'kg', r: 1, f: o => f0(o.w) }, { h: 'm²', r: 1, f: o => fS(o.s) }
+      ], list.slice(0, 40), ['Totale', f0(n), f0(w), fS(s)])}${list.length > 40 ? `<div class="hint">… e altri ${f0(list.length - 40)} profili</div>` : ''}</details>` : ''}`;
     const d = box.querySelector('details'); if (d) d.addEventListener('toggle', () => { selSumOpen = d.open; });
   }
   function renderSel() {
@@ -460,9 +434,10 @@
     if (colorOn) await colorGroups(rows);
     if (hide || MULTI) { ACC.clear(); }
     if (MATSEL.size) { MATSEL.clear(); try { renderMat(); } catch (e) {} }
+    clearRowSel();
     if (hide) {
       const sel = TCData.selector(rows);
-      markOwn([]);
+      ownSelUntil = Date.now() + 900;
       try { await API.viewer.setObjectState(sel, { visible: false }); await API.viewer.setSelection(sel, 'remove'); } catch (e) { console.warn(e); }
       SEL = []; renderSel();
       $('#selMsg').textContent += ' Nascosti nel modello: «Mostra tutto» li fa ricomparire, «Annulla» li riporta com’erano.';
@@ -470,12 +445,6 @@
   }
   async function undo() {
     const u = UNDO.pop(); if (!u) return;
-    if (u.type === 'hide') {
-      renderUndo();
-      try { await API.viewer.setObjectState(u.selector, { visible: true }); await API.viewer.setSelection(u.selector, 'set'); } catch (e) { console.warn(e); }
-      $('#selMsg').textContent = u.n === 1 ? 'L’oggetto nascosto è ricomparso ed è di nuovo selezionato.' : `Ricomparsi ${f0(u.n)} oggetti, di nuovo selezionati.`;
-      return;
-    }
     for (const it of u.items) { if (it.prev) ASSIGN[key(it.r)] = it.prev; else delete ASSIGN[key(it.r)]; }
     changed();
     computeWork(); renderWork(); renderUndo();
@@ -483,7 +452,7 @@
     try {
       if (u.hide) await API.viewer.setObjectState(sel, { visible: true });
       if (colorOn) await colorGroups(rows); else await API.viewer.setObjectState(sel, { color: 'reset' });
-      markOwn(rows);
+      ownSelUntil = Date.now() + 900;
       await API.viewer.setSelection(sel, 'set');
       SEL = rows.slice(); ACC.clear(); if (MULTI) rows.forEach(r => ACC.set(r.id, r)); renderSel();
     } catch (e) { console.warn(e); }
@@ -568,16 +537,12 @@
   $('#toU').addEventListener('click', () => assign('U'));
   $('#addSame').addEventListener('click', async () => {
     const add = []; for (const r of SEL) if (r.group) add.push(...r.group.rows);
-    const vis = await visibleIds();
-    const uniq = [...new Map(add.filter(r => !vis || vis.has(r.id)).map(r => [r.id, r])).values()];
-    await API.viewer.setSelection(TCData.selector(uniq), 'add');
-    $('#selMsg').textContent = `Aggiunti gli elementi con lo stesso profilo${vis ? ' visibili nel modello' : ''}.`;
+    await API.viewer.setSelection(TCData.selector([...new Map(add.map(r => [r.id, r])).values()]), 'add');
   });
   $('#addTouch').addEventListener('click', async () => {
     const tol = (S.touchTol || 0) / 1000, sel = new Set(SEL.map(r => r.id)), add = [];
     const hit = (a, b) => a[0] <= b[3] + tol && a[3] >= b[0] - tol && a[1] <= b[4] + tol && a[4] >= b[1] - tol && a[2] <= b[5] + tol && a[5] >= b[2] - tol;
-    const vis = await visibleIds();
-    const plates = R.rows.filter(r => r.kind === 'plate' && r.bbox && !sel.has(r.id) && (!vis || vis.has(r.id)));
+    const plates = R.rows.filter(r => r.kind === 'plate' && r.bbox && !sel.has(r.id));
     for (const s of SEL) { if (!s.bbox) continue; for (const p of plates) if (hit(s.bbox, p.bbox)) add.push(p); }
     const uniq = [...new Map(add.map(r => [r.id, r])).values()];
     if (!uniq.length) { $('#selMsg').textContent = 'Nessuna piastra a contatto con la selezione.'; return; }
@@ -586,6 +551,25 @@
   });
 
   /* ------------------------------------------------------------ azioni sul modello */
+  /* selezione di più righe della distinta: Ctrl+clic aggiunge o toglie, Maiusc+clic seleziona un intervallo */
+  const ROWSEL = new Map(); let rowLast = null;
+  const rowKey = g => g.kind + '|' + g.label;
+  async function selectRows() {
+    if (!ROWSEL.size) { await clearSel(); return; }
+    const seen = new Set(), rows = [];
+    for (const g of ROWSEL.values()) for (const r of g.rows) if (!seen.has(r.id)) { seen.add(r.id); rows.push(r); }
+    MATSEL.clear(); try { renderMat(); } catch (e) {}
+    SEL = rows; ACC.clear(); if (MULTI) rows.forEach(r => ACC.set(r.id, r));
+    renderSel();
+    $('#rowSelInfo').textContent = ROWSEL.size > 1 ? `${f0(ROWSEL.size)} righe selezionate · ${f0(rows.length)} elementi · ${f0(sum(rows, r => r.w))} kg` : '';
+    if (!API) return;
+    ownSelUntil = Date.now() + 4000;
+    const sel = TCData.selector(rows);
+    try { await API.viewer.setSelection(sel, 'set'); await API.viewer.setCamera(sel, { animationTime: 400 }); } catch (e) { console.warn(e); }
+    ownSelUntil = Date.now() + 1500;
+    grabKeys();
+  }
+  function clearRowSel() { if (!ROWSEL.size) return; ROWSEL.clear(); rowLast = null; $('#bomTable').querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); $('#rowSelInfo').textContent = ''; }
   async function selectInModel(rows, zoom) {
     if (!API || !rows.length) return;
     const sel = TCData.selector(rows);

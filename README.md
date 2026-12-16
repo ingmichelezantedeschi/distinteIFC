@@ -14,19 +14,24 @@ Il programma non modifica il modello.
 
 ---
 
-## 1. Pubblicazione su GitHub
+## 1. Pubblicare su GitHub (una volta sola)
 
-L’estensione è nel repository pubblico `distinteIFC`, pubblicato con GitHub Pages dal ramo `main`, cartella `/root` (**Settings → Pages → Deploy from a branch**).
+1. Su GitHub crea un nuovo repository **pubblico**, per esempio `distinta-acciaio`. GitHub Pages gratuito funziona solo con i repository pubblici.
+2. Carica tutti i file di questa cartella, comprese le cartelle `js`, `vendor`, `demo` e `.github`.
+   - Il modo più semplice è **Add file → Upload files**, trascinando dentro il *contenuto* della cartella.
+   - La cartella `.github` è nascosta: su Windows attiva «Elementi nascosti» in Esplora file, su Mac premi `Cmd+Maiusc+.`.
+3. Vai in **Settings → Pages** e alla voce **Source** scegli **GitHub Actions**.
+4. Vai nella scheda **Actions**: dopo un minuto circa il processo «Pubblica su GitHub Pages» diventa verde. Il manifest viene scritto automaticamente con l’indirizzo giusto.
 
-L’indirizzo del manifest è:
+L’indirizzo del manifest sarà:
 
 ```
-https://ingmichelezantedeschi.github.io/distinteIFC/manifest.json
+https://TUO-UTENTE.github.io/distinta-acciaio/manifest.json
 ```
 
-**Aggiornare**: su GitHub **Add file → Upload files**, trascina il *contenuto* della cartella dell’aggiornamento (non la cartella), conferma con **Commit changes**. Dopo un minuto circa la nuova versione arriva in tutti i progetti: in Trimble Connect premi **Ctrl+F5** e controlla il numero di versione accanto al titolo. Gli aggiornamenti non contengono `manifest.json`, che resta quello già pubblicato.
+> **Se la cartella `.github` non viene caricata**: in Settings → Pages scegli **Deploy from a branch** (ramo `main`, cartella `/root`). Poi apri `manifest.json` su GitHub, premi la matita e sostituisci `TUO-UTENTE` e `NOME-REPOSITORY` con i tuoi valori in tutte e tre le righe.
 
-Per provarla senza Trimble Connect apri `https://ingmichelezantedeschi.github.io/distinteIFC/demo/`. È un simulatore del visualizzatore con un modello di esempio, e puoi caricare anche un tuo file IFC.
+Per provarla senza Trimble Connect apri `https://TUO-UTENTE.github.io/distinta-acciaio/demo/`. È un simulatore del visualizzatore con un modello di esempio, e puoi caricare anche un tuo file IFC.
 
 ## 2. Aggiungerla al progetto Trimble Connect
 
@@ -40,7 +45,7 @@ Serve essere **amministratore del progetto**.
 ## 3. Uso
 
 - **Aggiorna** rilegge gli oggetti dei modelli caricati. Usalo quando carichi o togli un modello.
-- **Distinta**: un clic su una riga seleziona e inquadra quegli elementi nel modello.
+- **Distinta**: un clic su una riga seleziona e inquadra quegli elementi nel modello. **Ctrl+clic** aggiunge o toglie altre righe, **Maiusc+clic** seleziona tutte le righe tra la precedente e quella cliccata: nel modello si selezionano tutti gli oggetti corrispondenti, e il riquadro Selezione ne somma peso e superficie.
 - **Assemblati/sciolti**:
   - selezioni nel modello e premi **Assemblati**, **Sciolti**, **Scale/altro** o **Togli**. Se selezioni un assieme, vengono assegnate tutte le sue parti;
   - **piastre a contatto** aggiunge alla selezione le piastre il cui ingombro tocca gli elementi selezionati. È approssimato: controlla prima di assegnare;
@@ -67,16 +72,15 @@ In alto c’è il **Filtro materiale**. L’estensione prende le iniziali del ma
 - Oppure scrivi le iniziali da tenere, per esempio `ACC` oppure `ACC, S355`: vengono inclusi solo i materiali che iniziano così.
 - Il calcestruzzo (CLS, CA, CAP, C25…) parte escluso la prima volta che compare. **Tutti** rimette dentro tutto.
 - Le sigle di una o due lettere prendono anche la parola dopo: `ME_STEEL` e `ME_CONCRETE` sono due pulsanti diversi.
-- **Seleziona nel modello**: un pulsante per materiale seleziona nel visualizzatore tutti i suoi elementi; un altro pulsante li aggiunge, un secondo clic sullo stesso li toglie. Con «solo da assegnare» prende solo quelli non ancora assegnati. Con «solo visibili» (attiva di partenza) non prende gli oggetti nascosti nel modello, così «Mostra solo gli oggetti selezionati» di Trimble non li fa ricomparire. Poi premi A, S o D.
-- Anche **stesso profilo** e **piastre a contatto** aggiungono solo oggetti visibili.
+- **Seleziona nel modello**: un pulsante per materiale seleziona nel visualizzatore tutti i suoi elementi; un altro pulsante li aggiunge, un secondo clic sullo stesso li toglie. Con «solo da assegnare» prende solo quelli non ancora assegnati. Poi premi A, S o D.
 
 ### Somma della selezione
 
-Sotto il **Peso totale carpenteria** c’è la riga **Selezione**. Quando selezioni degli elementi nel modello (con un clic, con la selezione multipla, a riquadro o con i pulsanti per materiale), mostra numero di elementi, peso, tonnellate e percentuale sul totale. Con la spunta della superficie mostra anche m² e m²/t. Il **dettaglio per profilo** apre la somma profilo per profilo. La riga si aggiorna anche quando cambi filtro materiale, densità o criteri: gli elementi esclusi dal filtro escono dalla selezione. Gli oggetti fuori distinta (solette, calcestruzzo) non vengono contati.
+Quando selezioni degli elementi nel modello (con un clic, con la selezione multipla, a riquadro o con i pulsanti per materiale), in cima al pannello compare il riquadro **Selezione**: numero di elementi, peso totale, superficie da verniciare e m²/t. Il **dettaglio per profilo** apre la somma profilo per profilo. Il riquadro resta in vista in tutte le schede.
 
 ### Superficie da verniciare / zincare
 
-Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta non si vede nulla, nemmeno nella riga **Selezione**.
+Spunta **Superficie da verniciare / zincare (m²)** sotto il peso totale: i m² compaiono in riepilogo, distinte, gruppi, Excel, CSV e PDF. Senza spunta non si vede nulla.
 
 Per ogni elemento la superficie viene presa, in quest’ordine:
 1. dal modello, se c’è una proprietà come *OuterSurfaceArea*, *Surface area* o *Superficie*;
@@ -88,7 +92,6 @@ Gli elementi senza dati sono segnalati con un asterisco e contati nel controllo 
 ### Tasti rapidi e selezione multipla
 
 - Clicca un oggetto nel modello e premi **A** (Assemblati), **S** (Sciolti) o **D** (Scale/altro). **Esc** deseleziona, **Ctrl+Z** annulla.
-- **Canc** (o **Backspace**) nasconde gli oggetti selezionati nel modello, anche quelli che non sono in distinta come solette e calcestruzzo: serve per vedere cosa c’è dietro. **Ctrl+Z** li fa ricomparire uno alla volta, **Visualizza tutto** li mostra tutti.
 - L’indicatore sotto i pulsanti dice se i tasti sono attivi. Se non lo sono, clicca di nuovo un oggetto nel modello. Puoi spegnerli con «Tasti rapidi».
 - **Selezione multipla**: quando è attiva, ogni clic nel modello aggiunge l’oggetto alla selezione e un secondo clic sullo stesso lo toglie. Sostituisce il Ctrl+clic. **Deseleziona** ricomincia da capo.
 - **Selezione a riquadro**: usa la selezione ad area di Trimble Connect (menu della freccia in alto a sinistra). Con «Selezione multipla» attiva, ogni riquadro si aggiunge a quelli precedenti.
