@@ -102,6 +102,13 @@ tbody tr.sel{background:var(--sel)}
 .selsum details{margin-top:4px;font-size:12px}
 .selsum summary{cursor:pointer;color:var(--muted)}
 .selsum table{font-size:12px}
+.bomhead{position:sticky;top:var(--st,0px);z-index:4;background:var(--bg);padding-top:10px}
+#bomTable th{top:var(--st2,0px);z-index:3}
+th.sortable{cursor:pointer;user-select:none;white-space:nowrap}
+th.sortable:hover{color:var(--ink)}
+th.sortable[data-dir]{color:var(--ink)}
+th.sortable[data-dir="desc"]::after{content:" ▼";font-size:9px}
+th.sortable[data-dir="asc"]::after{content:" ▲";font-size:9px}
 .matf{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0 0 10px}
 .matf-h{margin-bottom:6px}
 .matf-row{display:flex;gap:6px}
@@ -146,7 +153,7 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 <body>
 <div class="wrap" id="app">
   <header>
-    <div><h1>Distinta acciaio <span class="ver">v15</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
+    <div><h1>Distinta acciaio <span class="ver">v16</span></h1><div class="sub" id="modelInfo">Collegamento a Trimble Connect…</div></div>
     <button class="btn sm" id="reloadBtn" disabled title="Rilegge gli oggetti dei modelli caricati">Aggiorna</button>
   </header>
   <div class="progress" id="prog"><i></i></div>
@@ -205,12 +212,14 @@ details.set summary{cursor:pointer;padding:7px 10px;font-weight:600}
 
     <!-- DISTINTA -->
     <section class="pane" id="p-bom">
+      <div class="bomhead" id="bomHead">
       <div class="tools">
         <div class="seg" id="bomSeg"><button data-v="prof" aria-pressed="true">Profili</button><button data-v="plate">Piatti</button><button data-v="fam">Famiglie</button><button data-v="bolt">Bulloneria</button></div>
         <input type="search" id="bomQ" placeholder="Cerca" aria-label="Cerca nella distinta">
       </div>
       <div class="hint" style="margin-bottom:4px">Clic su una riga per selezionare quegli elementi nel modello. <strong>Ctrl+clic</strong> aggiunge o toglie una riga, <strong>Maiusc+clic</strong> seleziona tutte le righe tra due. <span id="rowSelInfo" class="num" style="color:var(--ink)"></span></div>
-      <div class="tscroll" id="bomTable"></div>
+      </div>
+      <div id="bomTable"></div>
     </section>
 
     <!-- ASSEMBLATI / SCIOLTI -->

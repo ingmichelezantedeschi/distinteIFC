@@ -45,6 +45,7 @@ Serve essere **amministratore del progetto**.
 ## 3. Uso
 
 - **Aggiorna** rilegge gli oggetti dei modelli caricati. Usalo quando carichi o togli un modello.
+- **Distinta**: intestazione e pulsanti restano fissi mentre scorri. Clic sull’intestazione di una colonna (Profilo, N., kg/m, m, kg, m²) per ordinare: dal più grande al più piccolo, un secondo clic al contrario.
 - **Distinta**: un clic su una riga seleziona e inquadra quegli elementi nel modello. **Ctrl+clic** aggiunge o toglie altre righe, **Maiusc+clic** seleziona tutte le righe tra la precedente e quella cliccata: nel modello si selezionano tutti gli oggetti corrispondenti, e il riquadro Selezione ne somma peso e superficie.
 - **Assemblati/sciolti**:
   - selezioni nel modello e premi **Assemblati**, **Sciolti**, **Scale/altro** o **Togli**. Se selezioni un assieme, vengono assegnate tutte le sue parti;

@@ -213,7 +213,7 @@
   const chip = k => `<span class="chip"><i style="background:${CATCOL[k]}"></i>${CATLABEL[k]}</span>`;
   function table(cols, rows, foot, rowAttr) {
     if (!rows.length) return '<div class="empty">Niente da mostrare.</div>';
-    return `<table><thead><tr>${cols.map(c => `<th class="${c.r ? 'r' : ''}">${c.h}</th>`).join('')}</tr></thead>
+    return `<table><thead><tr>${cols.map(c => `<th class="${c.r ? 'r' : ''}${c.sort ? ' sortable' : ''}"${c.sort ? ` data-sort="${c.sort}"${c.dir ? ` data-dir="${c.dir}"` : ''} title="Ordina"` : ''}>${c.h}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((r, i) => `<tr ${rowAttr ? rowAttr(r, i) : ''}>${cols.map(c => `<td class="${c.r ? 'r num' : ''}">${c.f(r)}</td>`).join('')}</tr>`).join('')}</tbody>
       ${foot ? `<tfoot><tr>${cols.map((c, i) => `<td class="${c.r ? 'r num' : ''}">${foot[i] ?? ''}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
   }
@@ -251,24 +251,47 @@
     if (tab === 'sum') drawCharts(false);
   }
 
+  /* ordinamento della distinta: clic sull'intestazione, dal più grande al più piccolo e viceversa */
+  const BSORT = { prof: { k: 'w', dir: 'desc' }, plate: { k: 'th', dir: 'asc' } };
+  try { Object.assign(BSORT, store.get('tcsteel-bomsort', {})); } catch (e) {}
+  const sortVal = (g, k) => k === 'label' ? g.label : k === 'th' ? (g.th ?? 1e9) : (g[k] ?? -Infinity);
+  function sortRows(rows, view) {
+    const o = BSORT[view]; if (!o) return rows;
+    const m = o.dir === 'asc' ? 1 : -1;
+    return rows.sort((a, b) => { const x = sortVal(a, o.k), y = sortVal(b, o.k); return (typeof x === 'string' ? x.localeCompare(y, 'it', { numeric: true }) : x - y) * m || b.w - a.w; });
+  }
+  const sc = (view, k) => ({ sort: k, dir: BSORT[view] && BSORT[view].k === k ? BSORT[view].dir : null });
+  function bindSort(view) {
+    $('#bomTable').querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+      const k = th.dataset.sort, o = BSORT[view] || {};
+      BSORT[view] = { k, dir: o.k === k ? (o.dir === 'desc' ? 'asc' : 'desc') : (k === 'label' || k === 'th' ? 'asc' : 'desc') };
+      store.set('tcsteel-bomsort', BSORT); rowLast = null; renderBom();
+    }));
+  }
+  function stickyTops() {
+    const ss = $('#selSum'), st = ss && !ss.classList.contains('hidden') ? ss.offsetHeight : 0;
+    document.documentElement.style.setProperty('--st', st + 'px');
+    const bh = $('#bomHead'); document.documentElement.style.setProperty('--st2', (st + (bh ? bh.offsetHeight : 0)) + 'px');
+  }
+  try { new ResizeObserver(stickyTops).observe($('#selSum')); new ResizeObserver(stickyTops).observe($('#bomHead')); } catch (e) {}
   function renderBom() {
     const q = bomQ.trim().toUpperCase(), d = S.density || 7850;
     let html = '';
     if (bomView === 'prof') {
-      const rows = R.groups.filter(g => g.kind !== 'plate' && (!q || g.label.includes(q) || g.family.includes(q))).sort((a, b) => b.w - a.w);
+      const rows = sortRows(R.groups.filter(g => g.kind !== 'plate' && (!q || g.label.includes(q) || g.family.includes(q))), 'prof');
       html = table([
-        { h: 'Profilo', f: g => `<strong>${esc(g.label)}</strong><br><span class="hint">${CATLABEL[g.cat].replace('Profilati ', '').replace('Profili ', '')}${g.material ? ' · ' + esc(g.material) : ''}</span>` },
-        { h: 'N.', r: 1, f: g => f0(g.n) }, { h: 'kg/m', r: 1, f: g => g.kgm ? f1(g.kgm) : '–' },
-        { h: 'm', r: 1, f: g => g.L ? f1(g.L) : '–' }, { h: 'kg', r: 1, f: g => f0(g.w) },
-        ...(SON() ? [{ h: 'm²', r: 1, f: g => g.s ? fS(g.s) + (g.sMiss ? '*' : '') : '–' }] : [])
+        { h: 'Profilo', ...sc('prof', 'label'), f: g => `<strong>${esc(g.label)}</strong><br><span class="hint">${CATLABEL[g.cat].replace('Profilati ', '').replace('Profili ', '')}${g.material ? ' · ' + esc(g.material) : ''}</span>` },
+        { h: 'N.', r: 1, ...sc('prof', 'n'), f: g => f0(g.n) }, { h: 'kg/m', r: 1, ...sc('prof', 'kgm'), f: g => g.kgm ? f1(g.kgm) : '–' },
+        { h: 'm', r: 1, ...sc('prof', 'L'), f: g => g.L ? f1(g.L) : '–' }, { h: 'kg', r: 1, ...sc('prof', 'w'), f: g => f0(g.w) },
+        ...(SON() ? [{ h: 'm²', r: 1, ...sc('prof', 's'), f: g => g.s ? fS(g.s) + (g.sMiss ? '*' : '') : '–' }] : [])
       ], rows, ['Totale', f0(sum(rows, g => g.n)), '', f1(sum(rows, g => g.L)), f0(sum(rows, g => g.w)), ...(SON() ? [fS(sum(rows, g => g.s))] : [])], (g, i) => `class="click" data-g="${i}"`);
       bindRows(rows);
     } else if (bomView === 'plate') {
-      const rows = R.groups.filter(g => g.kind === 'plate' && (!q || g.label.toUpperCase().includes(q))).sort((a, b) => (a.th ?? 1e9) - (b.th ?? 1e9));
+      const rows = sortRows(R.groups.filter(g => g.kind === 'plate' && (!q || g.label.toUpperCase().includes(q))), 'plate');
       html = table([
-        { h: 'Spessore', f: g => `<strong>${esc(g.label)}</strong>${g.material ? `<br><span class="hint">${esc(g.material)}</span>` : ''}` },
-        { h: 'N.', r: 1, f: g => f0(g.n) }, { h: 'm² lamiera', r: 1, f: g => g.th ? f1(g.w / d / (g.th / 1000)) : '–' }, { h: 'kg', r: 1, f: g => f0(g.w) },
-        ...(SON() ? [{ h: 'm² da verniciare', r: 1, f: g => fS(g.s) }] : [])
+        { h: 'Spessore', ...sc('plate', 'th'), f: g => `<strong>${esc(g.label)}</strong>${g.material ? `<br><span class="hint">${esc(g.material)}</span>` : ''}` },
+        { h: 'N.', r: 1, ...sc('plate', 'n'), f: g => f0(g.n) }, { h: 'm² lamiera', r: 1, f: g => g.th ? f1(g.w / d / (g.th / 1000)) : '–' }, { h: 'kg', r: 1, ...sc('plate', 'w'), f: g => f0(g.w) },
+        ...(SON() ? [{ h: 'm² da verniciare', r: 1, ...sc('plate', 's'), f: g => fS(g.s) }] : [])
       ], rows, ['Totale', f0(sum(rows, g => g.n)), '', f0(sum(rows, g => g.w)), ...(SON() ? [fS(sum(rows, g => g.s))] : [])], (g, i) => `class="click" data-g="${i}"`);
       bindRows(rows);
     } else if (bomView === 'fam') {
@@ -285,6 +308,8 @@
     }
     if (SON() && (bomView === 'prof') && R.groups.some(g => g.sMiss)) html += '<p class="hint">* superficie parziale: alcuni elementi non hanno dati per calcolarla.</p>';
     $('#bomTable').innerHTML = html;
+    if (bomView === 'prof' || bomView === 'plate') bindSort(bomView);
+    stickyTops();
     function bindRows(rows) { setTimeout(() => {
       const trs = [...$('#bomTable').querySelectorAll('tr[data-g]')];
       trs.forEach(tr => { if (ROWSEL.has(rowKey(rows[+tr.dataset.g]))) tr.classList.add('sel'); });
