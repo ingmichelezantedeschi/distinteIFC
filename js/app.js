@@ -379,10 +379,24 @@
     const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
     setTimeout(() => { try { window.focus(); $('#keyTrap').focus({ preventScroll: true }); } catch (e) {} renderKeys(); }, 0);
   }
+  /* Canc: con il pannello attivo il tasto arriva qui e non al visualizzatore, quindi nascondo io la selezione */
+  async function hideSelected() {
+    if (!API) return;
+    let sel = null;
+    try { sel = await API.viewer.getSelection(); } catch (e) {}
+    const n = (sel || []).reduce((a, m) => a + ((m.objectRuntimeIds && m.objectRuntimeIds.length) || 0), 0);
+    const selector = n ? { modelObjectIds: sel } : SEL.length ? TCData.selector(SEL) : null;
+    if (!selector) { $('#selMsg').textContent = 'Seleziona prima un oggetto nel modello.'; return; }
+    ownSelUntil = Date.now() + 1500;
+    try { await API.viewer.setObjectState(selector, { visible: false }); await API.viewer.setSelection(selector, 'remove'); } catch (e) { console.warn(e); }
+    const k = n || SEL.length;
+    SEL = []; ACC.clear(); MATSEL.clear(); try { renderMat(); } catch (e) {} clearRowSel(); renderSel();
+    $('#selMsg').textContent = `Nascost${k === 1 ? 'o 1 oggetto' : 'i ' + f0(k) + ' oggetti'}. «Visualizza tutto» li fa ricomparire.`;
+  }
   function renderKeys() {
     const k = $('#keyState'), on = S.keysOn && document.hasFocus();
     k.classList.toggle('on', on);
-    k.textContent = !S.keysOn ? '' : on ? 'Tasti attivi: A S D · Ctrl+Z · Esc' : 'Tasti in attesa: clicca un oggetto nel modello';
+    k.textContent = !S.keysOn ? '' : on ? 'Tasti attivi: A S D · Canc · Ctrl+Z · Esc' : 'Tasti in attesa: clicca un oggetto nel modello';
     k.classList.toggle('hidden', !S.keysOn);
   }
   addEventListener('focus', renderKeys); addEventListener('blur', renderKeys);
@@ -393,6 +407,7 @@
     const g = { a: 'A', s: 'S', d: 'O' }[e.key.toLowerCase()];
     if (g) { e.preventDefault(); if (!SEL.length) { $('#selMsg').textContent = 'Seleziona prima un oggetto nel modello.'; return; } assign(g); }
     else if (e.key === 'Escape') { e.preventDefault(); clearSel(); }
+    else if (e.key === 'Delete' || e.key === 'Del') { e.preventDefault(); hideSelected(); }
   });
   /* somma di peso e superficie della selezione, sempre in vista */
   let selSumOpen = false;
